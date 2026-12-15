@@ -15,7 +15,7 @@ namespace GimboCovery.App.ViewModels;
 
 public sealed partial class MainViewModel
 {
-    public ObservableCollection<FoundRow> Found { get; } = [];
+    public BulkCollection<FoundRow> Found { get; } = [];
     public ICollectionView FoundView { get; private set; } = null!;
 
     private readonly ConcurrentQueue<FoundFile> _incoming = new();
@@ -81,13 +81,15 @@ public sealed partial class MainViewModel
     private void Flush()
     {
         if (_incoming.IsEmpty) return;
-        using (FoundView.DeferRefresh())
-            while (_incoming.TryDequeue(out var f))
-            {
-                var row = new FoundRow(f);
-                row.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(FoundRow.Marked)) OnPropertyChanged(nameof(MarkedText)); };
-                Found.Add(row);
-            }
+        var rows = new List<FoundRow>();
+        while (_incoming.TryDequeue(out var f))
+        {
+            var row = new FoundRow(f);
+            row.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(FoundRow.Marked)) OnPropertyChanged(nameof(MarkedText)); };
+            rows.Add(row);
+        }
+        // in einem Rutsch: einzeln hinzufügen ließe die Liste bei zehntausenden Funden stocken
+        Found.AddRange(rows);
         Counts();
     }
 
@@ -98,6 +100,13 @@ public sealed partial class MainViewModel
         Current = null;
         KindFilter = "All";
         Search = "";
+    }
+
+    /// <summary>Nur für Bildschirmfotos: Fund aufnehmen; null schreibt die gesammelten in die Liste.</summary>
+    public void Demo(FoundFile? f)
+    {
+        if (f is null) Flush();
+        else Enqueue(f);
     }
 
     public void MarkAll(bool on)
@@ -219,5 +228,17 @@ public sealed partial class MainViewModel
     private void OpenTarget()
     {
         if (Directory.Exists(LastTargetFolder)) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{LastTargetFolder}\"") { UseShellExecute = true });
+    }
+}
+
+/// <summary>ObservableCollection, die viele Einträge mit einer einzigen Änderungsmeldung aufnimmt.</summary>
+public sealed class BulkCollection<T> : ObservableCollection<T>
+{
+    public void AddRange(IEnumerable<T> items)
+    {
+        foreach (var i in items) Items.Add(i);
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+        OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+        OnCollectionChanged(new System.Collections.Specialized.NotifyCollectionChangedEventArgs(System.Collections.Specialized.NotifyCollectionChangedAction.Reset));
     }
 }

@@ -45,7 +45,7 @@ public sealed partial class MainViewModel
             AdbPath = await Adb.DownloadAsync(http, new Progress<double>(p => job.Update(p, $"{p * 100:0} %", "dl.google.com")), cts.Token);
             await RefreshPhones();
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or OperationCanceledException)
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or OperationCanceledException)
         {
             Show(L.T("Download gescheitert: ", "Download failed: ") + ex.Message, InfoBarSeverity.Error);
         }

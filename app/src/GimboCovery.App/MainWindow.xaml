@@ -42,7 +42,7 @@
             <ui:NavigationView.MenuItems>
                 <ui:NavigationViewItem Content="{l:T 'Laufwerke', 'Drives'}" TargetPageType="{x:Type pages:DrivesPage}" ToolTip="{l:T 'Laufwerke: Festplatten, SSDs, USB-Sticks, Speicherkarten und Abbilder durchsuchen', 'Drives: search hard disks, SSDs, USB sticks, memory cards and images'}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:SymbolIcon Symbol="HardDrive24" />
+                        <ui:SymbolIcon Symbol="Storage24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="{l:T 'Handy', 'Phone'}" TargetPageType="{x:Type pages:PhonePage}" ToolTip="{l:T 'Handy: Android-Papierkorb, Vorschaubilder und Messenger-Medien über USB-Debugging', 'Phone: Android recycle bin, thumbnails and messenger media via USB debugging'}">

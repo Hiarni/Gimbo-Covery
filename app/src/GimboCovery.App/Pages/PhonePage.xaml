@@ -1,0 +1,87 @@
+<Page
+    x:Class="GimboCovery.App.Pages.PhonePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:b="clr-namespace:GimboCovery.App.Behaviors"
+    xmlns:l="clr-namespace:GimboCovery.App"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    ScrollViewer.CanContentScroll="False">
+    <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="{StaticResource PageMedium}" Margin="24,16,36,24">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Handy', 'Phone'}" />
+            <TextBlock Margin="0,4,0,14" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                       Text="{l:T 'Android über USB-Kabel oder WLAN: findet den Android-Papierkorb, Papierkörbe der Hersteller, Vorschaubilder gelöschter Fotos und Medien von WhatsApp und Telegram.', 'Android via USB cable or Wi-Fi: finds the Android recycle bin, manufacturer recycle bins, thumbnails of deleted photos and WhatsApp and Telegram media.'}" />
+            <ItemsControl Focusable="False" ItemsSource="{Binding Jobs}" />
+            <ui:InfoBar Margin="0,0,0,12" IsClosable="True" IsOpen="{Binding NoticeOpen, Mode=TwoWay}" Message="{Binding Notice}" Severity="{Binding NoticeSeverity}" />
+
+            <!-- Schritt 1: adb -->
+            <Border Margin="0,0,0,12" Padding="22,18" Style="{StaticResource Card}" Visibility="{Binding NoAdb, Converter={StaticResource Vis}}">
+                <DockPanel>
+                    <ui:Button Margin="16,0,0,0" VerticalAlignment="Center" Appearance="Primary" Command="{Binding DownloadAdbCommand}" Content="{l:T 'Laden', 'Download'}" DockPanel.Dock="Right" Icon="{ui:SymbolIcon ArrowDownload24}" />
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'SCHRITT 1', 'STEP 1'}" />
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="{l:T 'Android-Werkzeuge laden', 'Download the Android tools'}" />
+                        <TextBlock Margin="0,4,0,0" Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{l:T 'adb von Google (etwa 7 MB), damit der PC mit dem Handy sprechen kann. Einmalig, kommt nach %LOCALAPPDATA%\GimboCovery.', 'adb from Google (about 7 MB), so the PC can talk to the phone. Once only, goes to %LOCALAPPDATA%\GimboCovery.'}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Schritt 2: Debugging einschalten -->
+            <Border Margin="0,0,0,12" Padding="22,18" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'AM HANDY', 'ON THE PHONE'}" />
+                    <TextBlock FontSize="16" FontWeight="SemiBold" Text="{l:T 'USB-Debugging einschalten', 'Turn on USB debugging'}" />
+                    <TextBlock Margin="0,6,0,0" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                               Text="{l:T '1. Einstellungen › Über das Telefon › siebenmal auf „Build-Nummer“ tippen (Entwickleroptionen an).  2. Einstellungen › System › Entwickleroptionen › „USB-Debugging“ an.  3. Kabel anstecken und am Handy „USB-Debugging zulassen“ bestätigen.', '1. Settings › About phone › tap “Build number” seven times (developer options on).  2. Settings › System › Developer options › turn on “USB debugging”.  3. Plug in the cable and confirm “Allow USB debugging” on the phone.'}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Schritt 3: Gerät wählen und suchen -->
+            <Border Margin="0,0,0,12" Padding="22,18" Style="{StaticResource Card}" Visibility="{Binding HasAdb, Converter={StaticResource Vis}}">
+                <StackPanel>
+                    <DockPanel>
+                        <ui:Button AutomationProperties.Name="{l:T 'Aktualisieren', 'Refresh'}" Command="{Binding RefreshPhonesCommand}" DockPanel.Dock="Right" Icon="{ui:SymbolIcon ArrowClockwise24}" ToolTip="{l:T 'Handys neu suchen', 'Look for phones again'}" />
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'GERÄT', 'DEVICE'}" />
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="{l:T 'Handy wählen und durchsuchen', 'Choose the phone and search it'}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ComboBox Margin="0,12,0,0" HorizontalAlignment="Left" MinWidth="320" ItemsSource="{Binding Phones}" SelectedItem="{Binding Phone}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock><Run Text="{Binding Model, Mode=OneWay}" /> <Run Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Serial, Mode=OneWay}" /> <Run Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding State, Mode=OneWay}" /></TextBlock>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Margin="0,8,0,0" Style="{StaticResource Muted}" Text="{Binding PhoneStatus}" TextWrapping="Wrap" Visibility="{Binding PhoneStatus, Converter={StaticResource TextVis}}" />
+                    <ui:Button Margin="0,14,0,0" Appearance="Primary" Command="{Binding ScanPhoneCommand}" Content="{l:T 'Handy durchsuchen', 'Search the phone'}" Icon="{ui:SymbolIcon Search24}" IsEnabled="{Binding PhoneReady}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Kabellos -->
+            <Border Margin="0,0,0,12" Padding="22,18" Style="{StaticResource Card}" Visibility="{Binding HasAdb, Converter={StaticResource Vis}}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'OHNE KABEL (AB ANDROID 11)', 'WITHOUT A CABLE (ANDROID 11 AND LATER)'}" />
+                    <TextBlock FontSize="16" FontWeight="SemiBold" Text="{l:T 'Über WLAN-Debugging verbinden', 'Connect via wireless debugging'}" />
+                    <TextBlock Margin="0,6,0,12" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                               Text="{l:T 'Entwickleroptionen › „Debugging über WLAN“ an › „Gerät über einen Kopplungscode koppeln“. Adresse und Code von dort eintragen, danach die Adresse unter „IP-Adresse und Port“ zum Verbinden.', 'Developer options › turn on “Wireless debugging” › “Pair device with pairing code”. Enter address and code from there, then the address under “IP address and port” to connect.'}" />
+                    <WrapPanel>
+                        <ui:TextBox Width="200" Margin="0,0,8,8" PlaceholderText="192.168.1.20:37099" Text="{Binding PairAddress, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:T 'Kopplungsadresse', 'Pairing address'}" />
+                        <ui:TextBox Width="120" Margin="0,0,8,8" PlaceholderText="{l:T 'Code', 'Code'}" Text="{Binding PairCode, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:T 'Kopplungscode', 'Pairing code'}" />
+                        <ui:Button Margin="0,0,0,8" Command="{Binding PairCommand}" Content="{l:T 'Koppeln', 'Pair'}" Icon="{ui:SymbolIcon Link24}" />
+                    </WrapPanel>
+                    <WrapPanel>
+                        <ui:TextBox Width="200" Margin="0,0,8,0" PlaceholderText="192.168.1.20:41235" Text="{Binding ConnectAddress, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:T 'Adresse zum Verbinden', 'Address to connect'}" />
+                        <ui:Button Command="{Binding ConnectCommand}" Content="{l:T 'Verbinden', 'Connect'}" Icon="{ui:SymbolIcon PlugConnected24}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Padding="18,14" Background="{DynamicResource Ui.Accent.Fill}" CornerRadius="6">
+                <TextBlock FontSize="12" TextWrapping="Wrap"
+                           Text="{l:T 'Ehrlich gesagt: Den internen Speicher eines Android-Handys verschlüsselt Android und leert gelöschte Bereiche sofort. Gelöschte Dateien außerhalb von Papierkorb und Vorschaubildern kann darum kein Programm ohne Root zurückholen. Eine Speicherkarte lieber herausnehmen und unter Laufwerke mit einem Kartenleser durchsuchen: dort klappt auch die Tiefensuche.', 'Honestly: Android encrypts a phone''s internal storage and wipes deleted areas right away. So no program can bring back deleted files outside the recycle bin and thumbnails without root. Better take out a memory card and search it under Drives with a card reader: the deep scan works there too.'}" />
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

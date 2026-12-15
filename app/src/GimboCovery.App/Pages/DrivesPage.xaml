@@ -1,0 +1,110 @@
+<Page
+    x:Class="GimboCovery.App.Pages.DrivesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:b="clr-namespace:GimboCovery.App.Behaviors"
+    xmlns:l="clr-namespace:GimboCovery.App"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    ScrollViewer.CanContentScroll="False">
+    <Page.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding RefreshDrivesCommand}" />
+    </Page.InputBindings>
+    <Grid Margin="24,16,24,20" MaxWidth="{StaticResource PageWide}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Laufwerke', 'Drives'}" />
+                <TextBlock Margin="0,4,0,0" Style="{StaticResource Muted}" Text="{l:T 'Wo lag, was fehlt? Gimbo Covery liest nur und schreibt nie auf das gewählte Laufwerk.', 'Where was what is missing? Gimbo Covery only reads and never writes to the chosen drive.'}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
+                <ui:Button Margin="0,0,6,0" Command="{Binding OpenImageCommand}" Content="{l:T 'Abbild öffnen …', 'Open image …'}" Icon="{ui:SymbolIcon DocumentData24}" ToolTip="{l:T 'Ein Abbild (.img, .dd, feste .vhd) wie ein Laufwerk durchsuchen', 'Search an image (.img, .dd, fixed .vhd) like a drive'}" />
+                <ui:Button AutomationProperties.Name="{l:T 'Aktualisieren', 'Refresh'}" Command="{Binding RefreshDrivesCommand}" Icon="{ui:SymbolIcon ArrowClockwise24}" ToolTip="{l:T 'Laufwerke neu einlesen (F5), etwa nach dem Anstecken eines USB-Sticks', 'Reload drives (F5), e.g. after plugging in a USB stick'}" />
+            </StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Row="1">
+            <ItemsControl Focusable="False" ItemsSource="{Binding Jobs}" />
+            <ui:InfoBar Margin="0,0,0,12" IsClosable="True" IsOpen="{Binding NoticeOpen, Mode=TwoWay}" Message="{Binding Notice}" Severity="{Binding NoticeSeverity}" />
+        </StackPanel>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="380" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="420" />
+            </Grid.ColumnDefinitions>
+
+            <Border Padding="4" Style="{StaticResource Card}">
+                <ui:ListView BorderThickness="0" ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}" SelectionMode="Single" VirtualizingPanel.ScrollUnit="Pixel">
+                    <ui:ListView.Resources>
+                        <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+                            <Setter Property="b:Wheel.ScrollPage" Value="True" />
+                        </Style>
+                    </ui:ListView.Resources>
+                    <ui:ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid x:Name="Row" Margin="4,8,8,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ui:SymbolIcon x:Name="Sym" Margin="0,0,14,0" VerticalAlignment="Center" FontSize="22" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Symbol="{Binding Icon}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock x:Name="Title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding FsText, Mode=OneWay}" /> <Run Text="{Binding Detail, Mode=OneWay}" />
+                                    </TextBlock>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal">
+                                    <Border Margin="0,0,10,0" Padding="7,2" Background="#40D89B1A" BorderBrush="#D89B1A" BorderThickness="1" CornerRadius="4" ToolTip="{l:T 'SSD mit TRIM: gelöschte Daten sind meist schon geleert', 'SSD with TRIM: deleted data is usually already wiped'}" Visibility="{Binding TrimWarning, Converter={StaticResource Vis}}">
+                                        <TextBlock FontSize="11" FontWeight="SemiBold" Text="TRIM" />
+                                    </Border>
+                                    <TextBlock MinWidth="64" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding SizeText}" TextAlignment="Right" />
+                                </StackPanel>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Indent}" Value="True">
+                                    <Setter TargetName="Row" Property="Margin" Value="34,6,8,6" />
+                                    <Setter TargetName="Sym" Property="FontSize" Value="18" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Indent}" Value="False">
+                                    <Setter TargetName="Title" Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ui:ListView.ItemTemplate>
+                </ui:ListView>
+            </Border>
+
+            <!-- Aktionskarte: was gewählt ist, was es bedeutet, und die beiden Suchen -->
+            <Border Grid.Column="2" VerticalAlignment="Top" Padding="22,20" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'GEWÄHLT', 'SELECTED'}" />
+                    <TextBlock Margin="0,2,0,0" FontSize="18" FontWeight="SemiBold" Text="{Binding Source.Title, FallbackValue='–'}" TextWrapping="Wrap" />
+                    <TextBlock Margin="0,2,0,0" Style="{StaticResource Muted}" Visibility="{Binding HasSource, Converter={StaticResource Vis}}">
+                        <Run Text="{Binding Source.FsText, Mode=OneWay}" /> <Run Text="{Binding Source.SizeText, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Margin="0,12,0,16" Style="{StaticResource Muted}" Text="{Binding SourceHint}" TextWrapping="Wrap" />
+                    <ui:Button Margin="0,0,0,8" HorizontalAlignment="Stretch" Appearance="Primary" Command="{Binding QuickScanCommand}" Content="{l:T 'Schnellsuche', 'Quick scan'}" Icon="{ui:SymbolIcon Search24}" IsEnabled="{Binding CanQuick}"
+                               ToolTip="{l:T 'Gelöschte Dateien mit Namen und Ordnern, dazu Papierkorb und Schattenkopien; dauert Sekunden bis Minuten', 'Deleted files with names and folders, plus the recycle bin and shadow copies; takes seconds to minutes'}" />
+                    <ui:Button HorizontalAlignment="Stretch" Command="{Binding DeepScanCommand}" Content="{l:T 'Tiefensuche', 'Deep scan'}" Icon="{ui:SymbolIcon ScanText24}" IsEnabled="{Binding HasSource}"
+                               ToolTip="{l:T 'Jeden Sektor nach Fotos, Videos, Dokumenten und mehr durchsuchen, auch nach dem Formatieren; ohne Originalnamen, dauert je nach Größe Stunden', 'Search every sector for photos, videos, documents and more, even after formatting; without original names, takes hours depending on size'}" />
+                    <Border Margin="0,18,0,0" Padding="14,12" Background="{DynamicResource Ui.Accent.Fill}" CornerRadius="6">
+                        <TextBlock FontSize="12" TextWrapping="Wrap" Text="{l:T 'Wichtig: Bis zur Rettung nichts mehr auf dieses Laufwerk speichern. Jede neue Datei kann die gesuchten überschreiben.', 'Important: save nothing more to this drive until the recovery. Every new file can overwrite the ones you are looking for.'}" />
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Page>

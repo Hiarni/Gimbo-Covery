@@ -1,0 +1,36 @@
+<Page
+    x:Class="GimboCovery.App.Pages.ImagePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:b="clr-namespace:GimboCovery.App.Behaviors"
+    xmlns:l="clr-namespace:GimboCovery.App"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    ScrollViewer.CanContentScroll="False">
+    <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="{StaticResource PageMedium}" Margin="24,16,36,24">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Abbild', 'Image'}" />
+            <TextBlock Margin="0,4,0,14" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                       Text="{l:T 'Klackt die Festplatte, wird sie langsam oder meldet Windows Lesefehler? Dann zuerst alles Sektor für Sektor in eine Datei kopieren und danach in Ruhe aus dieser Datei retten. So wird das kranke Laufwerk nur einmal gelesen.', 'Does the hard disk click, slow down or does Windows report read errors? Then first copy everything sector by sector into a file and recover from that file in peace. That way the ailing drive is read only once.'}" />
+            <ItemsControl Focusable="False" ItemsSource="{Binding Jobs}" />
+            <ui:InfoBar Margin="0,0,0,12" IsClosable="True" IsOpen="{Binding NoticeOpen, Mode=TwoWay}" Message="{Binding Notice}" Severity="{Binding NoticeSeverity}" />
+
+            <Border Padding="22,18" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'QUELLE', 'SOURCE'}" />
+                    <ComboBox Margin="0,6,0,0" HorizontalAlignment="Left" MinWidth="420" ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock><Run Text="{Binding Title, Mode=OneWay}" /> <Run Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding SizeText, Mode=OneWay}" /></TextBlock>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Margin="0,10,0,0" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                               Text="{l:T 'Am besten den ganzen Datenträger wählen (die Zeile ohne Einrückung): dann sind auch verlorene Partitionen im Abbild. Das Ziel muss auf einem anderen Laufwerk liegen und so viel Platz haben, wie der Datenträger groß ist.', 'Best choose the whole disk (the row without indentation): then lost partitions are in the image too. The target must be on another drive and have as much space as the disk is large.'}" />
+                    <ui:Button Margin="0,14,0,0" Appearance="Primary" Command="{Binding CreateImageCommand}" Content="{l:T 'Abbild anlegen …', 'Create image …'}" Icon="{ui:SymbolIcon Copy24}" IsEnabled="{Binding HasSource}" />
+                    <TextBlock Margin="0,10,0,0" Text="{Binding ImageResult}" TextWrapping="Wrap" Visibility="{Binding ImageResult, Converter={StaticResource TextVis}}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

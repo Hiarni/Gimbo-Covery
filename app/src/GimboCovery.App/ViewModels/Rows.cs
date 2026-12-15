@@ -35,7 +35,7 @@ public sealed partial class SourceRow : ObservableObject
     {
         SourceKind.Disk => SymbolRegular.HardDrive20,
         SourceKind.Image => SymbolRegular.DocumentData20,
-        _ => Root is null ? SymbolRegular.DriveTrain20 : SymbolRegular.Storage20,
+        _ => SymbolRegular.Storage20,
     };
 
     public string SizeText => Fmt.Bytes(Size);
@@ -68,7 +68,7 @@ public sealed partial class FoundRow(FoundFile file) : ObservableObject
     public string ChanceText => File.Chance switch
     {
         Chance.Good => L.T("Gut", "Good"),
-        Chance.Partial => L.T("Teilweise überschrieben", "Partly overwritten"),
+        Chance.Partial => L.T("Teils überschrieben", "Partly overwritten"),
         Chance.Poor => L.T("Überschrieben", "Overwritten"),
         _ => L.T("Unbekannt", "Unknown"),
     };

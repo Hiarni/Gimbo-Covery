@@ -1,0 +1,80 @@
+using System.Buffers.Binary;
+using GimboCovery.Core.Disk;
+using GimboCovery.Core.Model;
+
+namespace GimboCovery.Core.Tests;
+
+public class CoreTests
+{
+    [Fact]
+    public void ExtentStream_ReadsPiecesHolesAndPadsToSize()
+    {
+        var data = Enumerable.Range(0, 100).Select(i => (byte)i).ToArray();
+        var dev = new MemoryDevice(data);
+        using var s = dev.Open([new Extent(10, 5), new Extent(-1, 3), new Extent(50, 2)], 12);
+        var got = new byte[20];
+        int n = s.Read(got, 0, 20);
+        Assert.Equal(12, n);
+        Assert.Equal(new byte[] { 10, 11, 12, 13, 14, 0, 0, 0, 50, 51, 0, 0 }, got[..12]);
+    }
+
+    [Fact]
+    public void Partitions_ReadMbrAndDetectFat32()
+    {
+        var disk = new byte[2 * 1024 * 1024];
+        disk[510] = 0x55;
+        disk[511] = 0xAA;
+        var e = disk.AsSpan(446);
+        e[4] = 0x0C;
+        BinaryPrimitives.WriteUInt32LittleEndian(e[8..], 2048);
+        BinaryPrimitives.WriteUInt32LittleEndian(e[12..], 1024);
+        var boot = disk.AsSpan(2048 * 512);
+        BinaryPrimitives.WriteUInt16LittleEndian(boot[11..], 512);
+        boot[13] = 1;
+        "FAT32   "u8.CopyTo(boot[82..]);
+        boot[510] = 0x55;
+        boot[511] = 0xAA;
+        var parts = Partitions.Read(new MemoryDevice(disk));
+        var p = Assert.Single(parts);
+        Assert.Equal(2048L * 512, p.Offset);
+        Assert.Equal(FsType.Fat32, Partitions.Detect(new MemoryDevice(disk).Slice(p.Offset, p.Length)));
+    }
+
+    [Theory]
+    [InlineData(@"..\..\Windows", "evil.txt")]
+    [InlineData(@"a\..\..\b", "x.txt")]
+    public void Recoverer_StaysInsideTarget(string folder, string name)
+    {
+        var f = new FoundFile { Name = name, Folder = folder, Origin = Origin.Deleted, Open = () => Stream.Null };
+        var target = Path.Combine(Path.GetTempPath(), "gimbo-ziel");
+        var path = Recoverer.TargetPath(target, f);
+        Assert.StartsWith(Path.GetFullPath(target) + "\\", path);
+        Assert.DoesNotContain("..", path);
+    }
+
+    [Theory]
+    [InlineData("CON.txt", "_CON.txt")]
+    [InlineData("a:b?.jpg", "a_b_.jpg")]
+    [InlineData("..", "")]
+    [InlineData("name. ", "name")]
+    public void Recoverer_CleansNames(string input, string expected) => Assert.Equal(expected, Recoverer.Clean(input));
+
+    [Fact]
+    public void Recoverer_SavesWithoutOverwriting()
+    {
+        var target = Path.Combine(Path.GetTempPath(), "gimbo-test-" + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            FoundFile F(string text) => new() { Name = "a.txt", Folder = "x", Origin = Origin.Deleted, Open = () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text)) };
+            var r = Recoverer.Save([F("eins"), F("zwei")], target);
+            Assert.Equal(2, r.Saved);
+            var dir = Path.Combine(target, Recoverer.OriginFolder(F("")), "x");
+            Assert.Equal("eins", File.ReadAllText(Path.Combine(dir, "a.txt")));
+            Assert.Equal("zwei", File.ReadAllText(Path.Combine(dir, "a (2).txt")));
+        }
+        finally
+        {
+            Directory.Delete(target, true);
+        }
+    }
+}

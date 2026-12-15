@@ -5,7 +5,6 @@
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <UseWPF>true</UseWPF>
-    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
@@ -20,8 +19,8 @@
     <Copyright>Copyright © 2026 Hiarni</Copyright>
     <ApplicationIcon>Assets\GimboCovery.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- WinForms nur für das Infobereich-Symbol; DPI regelt das WPF-Manifest -->
-    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <!-- Bildschirmfotos (dotnet build -p:Shots=true) ohne UAC-Abfrage -->
+    <ApplicationManifest Condition="'$(Shots)' == 'true'">app.shots.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
@@ -31,12 +30,9 @@
 
   <ItemGroup>
     <Using Include="System.IO" />
-    <Using Remove="System.Windows.Forms" />
-    <Using Remove="System.Drawing" />
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="ffmpeg-bundle.zip" LogicalName="ffmpeg-bundle.zip" Condition="Exists('ffmpeg-bundle.zip')" />
     <Resource Include="Assets\GimboCovery.ico" />
     <Resource Include="Assets\icon-32.png" />
     <Resource Include="Assets\icon-256.png" />
