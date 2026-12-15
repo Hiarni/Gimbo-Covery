@@ -1,0 +1,11 @@
+# Arbeitskopien
+.claude/worktrees/
+
+bin/
+obj/
+*.user
+.vs/
+
+# Setup aus Inno Setup
+setup-out/
+publish/

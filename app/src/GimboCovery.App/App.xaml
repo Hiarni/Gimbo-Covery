@@ -1,0 +1,435 @@
+<Application
+    x:Class="GimboCovery.App.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:GimboCovery.App"
+    xmlns:b="clr-namespace:GimboCovery.App.Behaviors"
+    xmlns:c="clr-namespace:GimboCovery.App.Controls"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:GimboCovery.App.ViewModels"
+    ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ui:ThemesDictionary Theme="Dark" />
+                <ui:ControlsDictionary />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Seitenbreite wie in allen Gimbo-Programmen (Claude-Global\Gimbo-Oberflaeche.md): mittige Spalte mit Höchstbreite -->
+            <sys:Double x:Key="PageNarrow">1000</sys:Double>
+            <sys:Double x:Key="PageMedium">1280</sys:Double>
+            <sys:Double x:Key="PageWide">1480</sys:Double>
+
+            <local:BoolVisConverter x:Key="Vis" />
+            <local:BoolVisConverter x:Key="NotVis" Invert="True" />
+            <local:NotConverter x:Key="Not" />
+            <local:EqualsConverter x:Key="Eq" />
+            <local:TextVisConverter x:Key="TextVis" />
+
+            <Style x:Key="PageTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="26" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="SectionTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="0,0,0,8" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="GroupTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="2,20,0,8" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="Muted" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="Faint" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="FieldLabel" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Setter Property="Margin" Value="0,8,0,3" />
+                <Setter Property="FontSize" Value="12" />
+            </Style>
+            <Style x:Key="Card" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+            </Style>
+
+            <!-- Chip: getönter Grund in der Farbe des Tons (Tag = UiTone), Schrift lesbar darauf (UiTheme) -->
+            <!-- Markierfeld in Listen: ohne den Innenabstand und die Mindestbreite der WPF-UI-CheckBox -->
+            <Style x:Key="RowCheck" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Center" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="Chip" TargetType="Border">
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="Padding" Value="8,2" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Background" Value="{DynamicResource Ui.Neutral.Fill}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource Ui.Neutral}" />
+                <Setter Property="TextElement.FontSize" Value="11.5" />
+                <Style.Triggers>
+                    <Trigger Property="Tag" Value="Ok">
+                        <Setter Property="Background" Value="{DynamicResource Ui.Ok.Fill}" />
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Ui.Ok}" />
+                    </Trigger>
+                    <Trigger Property="Tag" Value="Warn">
+                        <Setter Property="Background" Value="{DynamicResource Ui.Warn.Fill}" />
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Ui.Warn}" />
+                    </Trigger>
+                    <Trigger Property="Tag" Value="Error">
+                        <Setter Property="Background" Value="{DynamicResource Ui.Error.Fill}" />
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Ui.Error}" />
+                    </Trigger>
+                    <Trigger Property="Tag" Value="Info">
+                        <Setter Property="Background" Value="{DynamicResource Ui.Info.Fill}" />
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Ui.Info}" />
+                    </Trigger>
+                    <Trigger Property="Tag" Value="Accent">
+                        <Setter Property="Background" Value="{DynamicResource Ui.Accent.Fill}" />
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Ui.Accent}" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
+            <!-- Auswahl als Segmente (Zielformat, Filter) -->
+            <Style x:Key="Segment" TargetType="RadioButton">
+                <!-- eigene Vorlage ohne WPF-UI-Stil: Schriftfarbe aus dem Design, sonst erbt eigener Inhalt (Text mit Zähler) Schwarz -->
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Setter Property="Margin" Value="0,0,6,6" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Bd" Padding="14,7" Background="{DynamicResource ControlFillColorDefaultBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6">
+                                <ContentPresenter x:Name="Cp" TextElement.Foreground="{TemplateBinding Foreground}" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Ui.Accent.Fill}" />
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                    <Setter TargetName="Cp" Property="TextElement.FontWeight" Value="SemiBold" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Filter der Bibliothek: runde Wahlknöpfe mit Zähler -->
+            <Style x:Key="FilterChip" TargetType="RadioButton">
+                <!-- eigene Vorlage ohne WPF-UI-Stil: Schriftfarbe aus dem Design, sonst erbt eigener Inhalt (Text mit Zähler) Schwarz -->
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Setter Property="Margin" Value="0,0,6,0" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Bd" Padding="12,5" Background="{DynamicResource ControlFillColorDefaultBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="14">
+                                <ContentPresenter x:Name="Cp" TextElement.Foreground="{TemplateBinding Foreground}" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Ui.Accent.Fill}" />
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                    <Setter TargetName="Cp" Property="TextElement.FontWeight" Value="SemiBold" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Ui.Accent}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Fläche beim Hineinziehen von Ordnern und Dateien (Seite mit b:DropHint.Enabled) -->
+            <Style x:Key="DropOverlay" TargetType="ContentControl">
+                <Setter Property="IsHitTestVisible" Value="False" />
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="Visibility" Value="{Binding (b:DropHint.IsDragOver), RelativeSource={RelativeSource AncestorType=Page}, Converter={StaticResource Vis}}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ContentControl">
+                            <Border Background="{DynamicResource Ui.Overlay}" CornerRadius="10">
+                                <Grid Margin="10">
+                                    <Rectangle RadiusX="8" RadiusY="8" Stroke="{DynamicResource Ui.Accent}" StrokeDashArray="6 4" StrokeThickness="2" />
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <ui:SymbolIcon HorizontalAlignment="Center" FontSize="52" Foreground="{DynamicResource Ui.Accent}" Symbol="ArrowDownload24" />
+                                        <TextBlock Margin="0,12,0,4" HorizontalAlignment="Center" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Ui.OverlayText}" Text="{local:T 'Loslassen zum Laden', 'Drop to load'}" />
+                                        <TextBlock HorizontalAlignment="Center" Foreground="{DynamicResource Ui.OverlaySubtext}" Text="{local:T 'Ordner mit Unterordnern und einzelne Musikdateien', 'Folders with subfolders and single music files'}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Reiter der Einstellungen mit Akzentstrich (wie Gimbo Converter) -->
+            <Style x:Key="PageTab" TargetType="TabItem">
+                <!-- Inhalt der Reiter erbt die Schrift vom Reiter: dynamisch, sonst bleibt sie nach dem Designwechsel schwarz -->
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TabItem">
+                            <Border x:Name="Bd" Margin="0,0,2,0" Padding="14,8" Background="Transparent" CornerRadius="5" Cursor="Hand">
+                                <Grid>
+                                    <ContentPresenter x:Name="Hd" HorizontalAlignment="Center" ContentSource="Header" TextElement.Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    <Border x:Name="Line" Height="3" Margin="6,0,6,-8" VerticalAlignment="Bottom" Background="{DynamicResource AccentFillColorDefaultBrush}" CornerRadius="1.5" Visibility="Hidden" />
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="Line" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="Hd" Property="TextElement.Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <Setter TargetName="Hd" Property="TextElement.FontWeight" Value="SemiBold" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="PageTabs" TargetType="TabControl">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Setter Property="ItemContainerStyle" Value="{StaticResource PageTab}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TabControl">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <ScrollViewer Margin="{TemplateBinding Padding}" MaxWidth="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue={x:Static sys:Double.PositiveInfinity}}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                    <StackPanel Margin="0,0,0,6" IsItemsHost="True" Orientation="Horizontal" />
+                                </ScrollViewer>
+                                <Border Grid.Row="1" Height="1" Margin="{TemplateBinding Padding}" MaxWidth="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue={x:Static sys:Double.PositiveInfinity}}" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                                <ContentPresenter Grid.Row="2" Margin="0,8,0,0" ContentSource="SelectedContent" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Einstellungen: Gruppenkasten mit Zeilen und Trennlinien, graue Symbole (Vorbild Defragger/Backup) -->
+            <Style TargetType="c:SettingGroup">
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="IsTabStop" Value="False" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="c:SettingGroup">
+                            <Border x:Name="Box" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" ClipToBounds="True" CornerRadius="8">
+                                <ItemsPresenter />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="HasRows" Value="False">
+                                    <Setter TargetName="Box" Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style TargetType="c:SettingCard">
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="c:SettingCard">
+                            <Border x:Name="Bd" MinHeight="58" Padding="16,10" Background="Transparent" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+                                <Grid VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <ui:SymbolIcon x:Name="Sym" Width="20" Margin="0,0,16,0" VerticalAlignment="Center" FontSize="20" Symbol="{TemplateBinding Icon}" />
+                                    <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                        <TextBlock Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{TemplateBinding Header}" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="Desc" Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{TemplateBinding Description}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ContentPresenter x:Name="Part" Grid.Column="2" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="Description" Value="">
+                                    <Setter TargetName="Desc" Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                                <Trigger Property="Icon" Value="Empty">
+                                    <Setter TargetName="Sym" Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                                <Trigger Property="Wide" Value="True">
+                                    <Setter TargetName="Part" Property="Grid.Row" Value="1" />
+                                    <Setter TargetName="Part" Property="Grid.Column" Value="1" />
+                                    <Setter TargetName="Part" Property="Grid.ColumnSpan" Value="2" />
+                                    <Setter TargetName="Part" Property="HorizontalAlignment" Value="Stretch" />
+                                    <Setter TargetName="Part" Property="Margin" Value="0,10,0,2" />
+                                    <Setter TargetName="Sym" Property="VerticalAlignment" Value="Top" />
+                                    <Setter TargetName="Sym" Property="Margin" Value="0,2,16,0" />
+                                </Trigger>
+                                <Trigger Property="Sub" Value="True">
+                                    <Setter TargetName="Bd" Property="MinHeight" Value="50" />
+                                    <Setter TargetName="Bd" Property="Padding" Value="52,8,16,8" />
+                                    <Setter TargetName="Sym" Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                                <Trigger Property="c:SettingGroup.IsFirstRow" Value="True">
+                                    <Setter TargetName="Bd" Property="BorderThickness" Value="0" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.5" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Hinweise mit eigener Schrift, sonst erben sie die Symbolschrift eines Knopfs und zeigen Kästchen -->
+            <Style TargetType="ToolTip" BasedOn="{StaticResource {x:Type ToolTip}}">
+                <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI" />
+                <Setter Property="MaxWidth" Value="400" />
+            </Style>
+
+            <!-- Fortschrittsbalken der Vorgangskarte: 8 px, rund, Akzent auf getönter Spur -->
+            <Style x:Key="JobBar" TargetType="ProgressBar">
+                <Setter Property="Height" Value="8" />
+                <Setter Property="Minimum" Value="0" />
+                <Setter Property="Maximum" Value="1" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ProgressBar">
+                            <Grid>
+                                <Border x:Name="PART_Track" Background="{DynamicResource Ui.Accent.Fill}" CornerRadius="4" />
+                                <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{DynamicResource AccentFillColorDefaultBrush}" CornerRadius="4" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="JobStat" TargetType="Border">
+                <Setter Property="Padding" Value="16,0" />
+                <Setter Property="BorderThickness" Value="1,0,0,0" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+            </Style>
+            <Style x:Key="JobStatLabel" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Style>
+            <Style x:Key="JobStatValue" TargetType="TextBlock">
+                <Setter Property="Margin" Value="0,2,0,0" />
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Style>
+
+            <!-- Laufender Vorgang (Seiten zeigen {Binding Jobs} in einem ItemsControl): Symbol mit Drehring, Titel, was gerade dran ist,
+                 große Prozentzahl, Balken, darunter Stand, vergangen, Restzeit, Ende und Tempo bzw. Treffer -->
+            <DataTemplate DataType="{x:Type vm:Job}">
+                <Border Margin="0,0,0,12" Style="{StaticResource Card}" ClipToBounds="True">
+                    <Grid>
+                        <Border Width="4" HorizontalAlignment="Left" Background="{DynamicResource AccentFillColorDefaultBrush}" />
+                        <Grid Margin="20,14,18,14">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid Width="46" Height="46" Margin="0,0,14,0" VerticalAlignment="Center">
+                                <Ellipse Margin="5" Fill="{DynamicResource Ui.Accent.Fill}" />
+                                <ui:SymbolIcon FontSize="20" Foreground="{DynamicResource Ui.Accent}" Symbol="{Binding Icon}" />
+                                <ui:ProgressRing Width="46" Height="46" IsIndeterminate="True" />
+                            </Grid>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Now}" Visibility="{Binding HasNow, Converter={StaticResource Vis}}">
+                                    <Run Text="{local:T 'Gerade:', 'Now:'}" /> <Run FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Now, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Margin="16,0,16,0" VerticalAlignment="Center" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource Ui.Accent}" Text="{Binding Percent}" />
+                            <ui:Button Grid.Column="3" VerticalAlignment="Center" Command="{Binding CancelCommand}" Icon="{ui:SymbolIcon Dismiss24}" Visibility="{Binding CanCancel, Converter={StaticResource Vis}}">
+                                <ui:Button.Style>
+                                    <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                                        <Setter Property="Content" Value="{local:T 'Abbrechen', 'Cancel'}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Cancelling}" Value="True">
+                                                <Setter Property="Content" Value="{local:T 'Bricht ab …', 'Cancelling …'}" />
+                                                <Setter Property="IsEnabled" Value="False" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:Button.Style>
+                            </ui:Button>
+                            <ProgressBar Grid.Row="1" Grid.ColumnSpan="4" Margin="0,14,0,0" Style="{StaticResource JobBar}" Value="{Binding Value, Mode=OneWay}" />
+                            <WrapPanel Grid.Row="2" Grid.ColumnSpan="4" Margin="-16,12,0,0" Visibility="{Binding IsLong, Converter={StaticResource Vis}}">
+                                <Border Style="{StaticResource JobStat}" BorderThickness="0">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource JobStatLabel}" Text="{local:T 'Stand', 'Progress'}" />
+                                        <TextBlock Style="{StaticResource JobStatValue}" Text="{Binding Count}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource JobStat}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource JobStatLabel}" Text="{local:T 'Vergangen', 'Elapsed'}" />
+                                        <TextBlock Style="{StaticResource JobStatValue}" Text="{Binding Elapsed}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource JobStat}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource JobStatLabel}" Text="{local:T 'Restzeit', 'Time left'}" />
+                                        <TextBlock Style="{StaticResource JobStatValue}" Text="{Binding Remaining}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource JobStat}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource JobStatLabel}" Text="{local:T 'Fertig gegen', 'Done around'}" />
+                                        <TextBlock Style="{StaticResource JobStatValue}" Text="{Binding EndsAt}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource JobStat}" Visibility="{Binding HasExtra, Converter={StaticResource Vis}}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource JobStatLabel}" Text="{Binding ExtraLabel}" />
+                                        <TextBlock Style="{StaticResource JobStatValue}" Text="{Binding Extra}" />
+                                    </StackPanel>
+                                </Border>
+                            </WrapPanel>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </DataTemplate>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

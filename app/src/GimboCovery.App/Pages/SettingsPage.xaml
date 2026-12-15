@@ -1,0 +1,239 @@
+<Page
+    x:Class="GimboCovery.App.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:b="clr-namespace:GimboCovery.App.Behaviors"
+    xmlns:c="clr-namespace:GimboCovery.App.Controls"
+    xmlns:l="clr-namespace:GimboCovery.App"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    ScrollViewer.CanContentScroll="False">
+    <Page.Resources>
+        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="Width" Value="260" />
+            <Setter Property="DisplayMemberPath" Value="Label" />
+            <Setter Property="SelectedValuePath" Value="Value" />
+        </Style>
+    </Page.Resources>
+    <Grid Margin="24,16,24,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,0,12,8">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Einstellungen', 'Settings'}" />
+            <TextBlock Margin="0,4,0,0" Style="{StaticResource Muted}" Text="{l:T 'Gelten für diesen PC und werden sofort gespeichert.', 'Apply to this PC and are saved immediately.'}" />
+        </StackPanel>
+        <StackPanel Grid.Row="1" MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,4">
+            <ItemsControl Focusable="False" ItemsSource="{Binding Jobs}" />
+            <ui:InfoBar IsClosable="True" IsOpen="{Binding NoticeOpen, Mode=TwoWay}" Message="{Binding Notice}" Severity="{Binding NoticeSeverity}" />
+        </StackPanel>
+        <TabControl Grid.Row="2" Margin="0,8,0,0" Padding="0,0,12,0" Style="{StaticResource PageTabs}" Tag="{StaticResource PageNarrow}">
+
+            <TabItem Header="{l:T 'Allgemein', 'General'}">
+                <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,24">
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Aussehen', 'Appearance'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Sprache', 'Language'}" Description="{l:T 'Wechselt beim nächsten Start.', 'Changes on the next start.'}" Icon="LocalLanguage24">
+                                <ComboBox ItemsSource="{Binding LanguageChoices}" SelectedValue="{Binding LanguageValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Design', 'Theme'}" Icon="DarkTheme24">
+                                <ComboBox ItemsSource="{Binding ThemeChoices}" SelectedValue="{Binding ThemeValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Fenstergröße', 'Window size'}" Description="{l:T 'Größe und Lage merkt sich Gimbo von selbst. Zurücksetzen stellt die ursprüngliche Größe wieder her, mittig auf dem Bildschirm, auf dem das Fenster gerade ist.', 'Gimbo remembers size and position by itself. Reset restores the original size, centred on the screen the window is on.'}" Icon="ArrowMaximize24">
+                                <ui:Button Command="{Binding ResetWindowCommand}" Content="{l:T 'Zurücksetzen', 'Reset'}" Icon="{ui:SymbolIcon ArrowReset24}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Start und Infobereich', 'Startup and notification area'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Zuletzt Geladenes wieder öffnen', 'Reopen what was loaded last'}" Description="{l:T 'Aus: Gimbo startet leer. An: beim Start kommen die Ordner und Dateien von Bibliothek, Umbenennen und Konvertieren wieder. Die Seitenleiste bleibt in beiden Fällen offen oder zu wie beim letzten Mal.', 'Off: Gimbo starts empty. On: at startup the folders and files of Library, Rename and Convert come back. Either way the sidebar stays open or closed like last time.'}" Icon="History24">
+                                <ui:ToggleSwitch IsChecked="{Binding ReopenLast}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Mit Windows starten', 'Start with Windows'}" Description="{l:T 'Startet nach der Anmeldung, für dieses Benutzerkonto.', 'Starts after sign-in, for this user account.'}" Icon="Power24">
+                                <ui:ToggleSwitch IsChecked="{Binding StartWithWindows}" />
+                            </c:SettingCard>
+                            <c:SettingCard Sub="True" Header="{l:T 'Nur im Infobereich starten', 'Start in the notification area only'}" Description="{l:T 'Ohne Fenster, nur mit dem Symbol neben der Uhr.', 'Without a window, only the icon next to the clock.'}" Icon="ArrowMinimize24" IsEnabled="{Binding StartWithWindows}">
+                                <ui:ToggleSwitch IsChecked="{Binding StartMinimized}" IsEnabled="{Binding ShowTrayIcon}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Symbol im Infobereich', 'Notification area icon'}" Description="{l:T 'Klick öffnet das Fenster, Rechtsklick zeigt den Zustand und ein Menü.', 'Click opens the window, right-click shows the status and a menu.'}" Icon="Pin24">
+                                <ui:ToggleSwitch IsChecked="{Binding ShowTrayIcon}" />
+                            </c:SettingCard>
+                            <c:SettingCard Sub="True" Header="{l:T 'Minimieren in den Infobereich', 'Minimize to the notification area'}" Description="{l:T 'Statt in die Taskleiste.', 'Instead of the taskbar.'}" Icon="ArrowMinimize24" IsEnabled="{Binding ShowTrayIcon}">
+                                <ui:ToggleSwitch IsChecked="{Binding MinimizeToTray}" />
+                            </c:SettingCard>
+                            <c:SettingCard Sub="True" Header="{l:T 'Schließen in den Infobereich', 'Close to the notification area'}" Description="{l:T 'Das X versteckt nur das Fenster; „Beenden“ beendet wirklich.', 'The X only hides the window; “Exit” really quits.'}" Icon="Dismiss24" IsEnabled="{Binding ShowTrayIcon}">
+                                <ui:ToggleSwitch IsChecked="{Binding CloseToTray}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Updates', 'Updates'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Wie aktualisieren', 'How to update'}" Description="{l:T 'Fragt nur GitHub nach der neuesten Version, beim Start und alle 6 Stunden. Automatisch spielt das Update ein, sobald nichts umgewandelt wird, und startet neu.', 'Only asks GitHub for the latest version, at startup and every 6 hours. Automatic installs the update as soon as nothing is converting, and restarts.'}" Icon="ArrowSync24">
+                                <ComboBox ItemsSource="{Binding UpdateChoices}" SelectedValue="{Binding UpdateValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Sub="True" Header="{l:T 'Jetzt nach Update suchen', 'Check for an update now'}" Description="{Binding UpdateText}" Icon="ArrowDownload24">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Margin="0,0,8,0" Command="{Binding CheckUpdateCommand}" Content="{l:T 'Suchen', 'Check'}" Icon="{ui:SymbolIcon ArrowSync24}" />
+                                    <ui:Button Appearance="Primary" Command="{Binding InstallUpdateCommand}" Content="{l:T 'Aktualisieren', 'Update'}" Icon="{ui:SymbolIcon ArrowDownload24}" Visibility="{Binding UpdateReady, Converter={StaticResource Vis}}" />
+                                </StackPanel>
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="{l:T 'Konvertieren', 'Convert'}">
+                <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,24">
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Qualität', 'Quality'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="Opus" Description="{l:T '160 kbit/s klingen für fast alle Ohren wie das Original.', '160 kbit/s sound like the original to almost everyone.'}" Icon="MusicNote224">
+                                <ComboBox ItemsSource="{Binding OpusChoices}" SelectedValue="{Binding OpusValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="AAC" Description="{l:T 'In .m4a, läuft auch auf Apple-Geräten.', 'In .m4a, also plays on Apple devices.'}" Icon="MusicNote224">
+                                <ComboBox ItemsSource="{Binding AacChoices}" SelectedValue="{Binding AacValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="MP3" Description="{l:T 'Variabel (V0) ist kleiner als 320 kbit/s und klingt gleich.', 'Variable (V0) is smaller than 320 kbit/s and sounds the same.'}" Icon="MusicNote224">
+                                <ComboBox ItemsSource="{Binding Mp3Choices}" SelectedValue="{Binding Mp3Value}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Ziel', 'Target'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Wohin', 'Where to'}" Description="{l:T 'Die Quelle bleibt immer erhalten.', 'The source is always kept.'}" Icon="FolderArrowRight24">
+                                <ComboBox Width="320" ItemsSource="{Binding OutputChoices}" SelectedValue="{Binding OutputValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Sub="True" Header="{l:T 'Zielordner', 'Target folder'}" Description="{Binding OutputFolder, TargetNullValue=''}" Icon="Folder24" IsEnabled="{Binding IsOwnFolder}">
+                                <ui:Button Command="{Binding PickOutputFolderCommand}" Content="{l:T 'Wählen …', 'Choose …'}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Ablauf', 'Process'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Auch verlustbehaftete Quellen umwandeln', 'Also convert lossy sources'}" Description="{l:T 'Zum Beispiel MP3 in Opus oder AAC in WAV, für Geräte, die nur ein Format abspielen. Jede weitere Komprimierung kostet etwas Qualität, WAV oder FLAC aus MP3 wird nur größer. Auch direkt auf der Seite Konvertieren.', 'For example MP3 to Opus or AAC to WAV, for devices that only play one format. Every extra compression costs some quality, WAV or FLAC from MP3 only gets bigger. Also right on the Convert page.'}" Icon="Warning24">
+                                <ui:ToggleSwitch IsChecked="{Binding ConvertLossy}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Gleichzeitig', 'At the same time'}" Description="{l:T 'So viele Dateien wandelt ffmpeg parallel um.', 'This many files are converted in parallel.'}" Icon="TopSpeed24">
+                                <ComboBox Width="120" ItemsSource="{Binding ParallelChoices}" SelectedValue="{Binding ParallelValue}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="ffmpeg">
+                <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,24">
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Welches ffmpeg', 'Which ffmpeg'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Aktiv', 'Active'}" Description="{Binding FfmpegText}" Icon="Wrench24">
+                                <Grid>
+                                    <Border Style="{StaticResource Chip}" Tag="Ok" Visibility="{Binding FfmpegOk, Converter={StaticResource Vis}}">
+                                        <TextBlock Text="{l:T 'bereit', 'ready'}" />
+                                    </Border>
+                                    <Border Style="{StaticResource Chip}" Tag="Error" Visibility="{Binding FfmpegOk, Converter={StaticResource NotVis}}">
+                                        <TextBlock Text="{l:T 'fehlt', 'missing'}" />
+                                    </Border>
+                                </Grid>
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Auswahl', 'Choice'}" Description="{Binding FfmpegModeHint}" Icon="Options24">
+                                <ComboBox MinWidth="260" ItemsSource="{Binding FfmpegModeChoices}" SelectedValue="{Binding FfmpegModeValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Sub="True" Header="{l:T 'Eigener Ordner', 'Own folder'}" Description="{l:T 'Ein ffmpeg, das du selbst installiert hast (Ordner mit ffmpeg.exe).', 'An ffmpeg you installed yourself (folder with ffmpeg.exe).'}" Icon="Folder24">
+                                <ui:Button Command="{Binding BrowseFfmpegCommand}" Content="{l:T 'Ordner wählen …', 'Choose folder …'}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Gefunden auf diesem PC', 'Found on this PC'}" />
+                        <c:SettingGroup Margin="0,0,0,6">
+                            <c:SettingCard Header="{l:T 'Auf diesem PC suchen', 'Search this PC'}" Description="{l:T 'Sucht ffmpeg in winget, PATH, FFMPEG_DIR, C:\\ffmpeg und Programme und prüft, ob es Opus, AAC, MP3 und FLAC kann.', 'Looks for ffmpeg in winget, PATH, FFMPEG_DIR, C:\\ffmpeg and Program Files and checks that it can do Opus, AAC, MP3 and FLAC.'}" Icon="Search24">
+                                <ui:Button Command="{Binding RescanFfmpegCommand}" Content="{l:T 'Neu suchen', 'Search again'}" Icon="{ui:SymbolIcon ArrowClockwise24}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <!-- eigene Kästen je Fund: SettingGroup gliedert nur feste Zeilen, keine gebundene Liste -->
+                        <ItemsControl ItemsSource="{Binding FfmpegRows}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="0,0,0,6" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                                        <c:SettingCard c:SettingGroup.IsFirstRow="True" Header="{Binding Title}" Description="{Binding Folder}" Icon="Box24">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Margin="0,0,10,0" Style="{StaticResource Chip}" Tag="{Binding Tone}">
+                                                    <TextBlock Text="{Binding State}" />
+                                                </Border>
+                                                <ui:Button Command="{Binding DataContext.UseFfmpegCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="{l:T 'Verwenden', 'Use'}" Visibility="{Binding CanUse, Converter={StaticResource Vis}}" />
+                                            </StackPanel>
+                                        </c:SettingCard>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Eingebautes ffmpeg aktualisieren', 'Update the built-in ffmpeg'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Neuere Fassung', 'Newer version'}" Description="{Binding FfmpegUpdateText}" Icon="ArrowDownload24">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Margin="0,0,8,0" Command="{Binding CheckFfmpegUpdateCommand}" Content="{l:T 'Nach Update suchen', 'Check for update'}" Icon="{ui:SymbolIcon ArrowSync24}" />
+                                    <ui:Button Appearance="Primary" Command="{Binding InstallFfmpegUpdateCommand}" Content="{l:T 'Aktualisieren', 'Update'}" Icon="{ui:SymbolIcon ArrowDownload24}" Visibility="{Binding FfmpegUpdateReady, Converter={StaticResource Vis}}" />
+                                </StackPanel>
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Zurück zur vorigen Fassung', 'Back to the previous version'}" Description="{l:T 'Nach einem Update: wieder die Fassung davor (oder die im Programm enthaltene).', 'After an update: the version before it again (or the one included in the program).'}" Icon="ArrowUndo24" Visibility="{Binding CanFfmpegRollback, Converter={StaticResource Vis}}">
+                                <ui:Button Command="{Binding RollbackFfmpegCommand}" Content="{l:T 'Zurück', 'Back'}" Icon="{ui:SymbolIcon ArrowUndo24}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <TextBlock Margin="4,10,0,0" Style="{StaticResource Faint}" TextWrapping="Wrap" Text="{l:T 'Updates kommen vom GitHub-Spiegel von gyan.dev (dieselbe Quelle wie das eingebaute ffmpeg), mit Prüfsumme. Vor dem Umstellen wird geprüft, ob die neue Fassung startet und Opus, AAC, MP3 und FLAC kann.', 'Updates come from the gyan.dev mirror on GitHub (the same source as the built-in ffmpeg), with checksum. Before switching it is checked that the new version starts and can do Opus, AAC, MP3 and FLAC.'}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="{l:T 'Online', 'Online'}">
+                <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,24">
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Tags und Cover', 'Tags and covers'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Nach dem Laden automatisch taggen', 'Tag automatically after loading'}" Description="{l:T 'Wie der Knopf „Automatisch taggen“ in der Bibliothek: sucht Alben und einzelne Titel bei iTunes und Deezer und übernimmt nur eindeutige Treffer. Vollständige Dateien bleiben unberührt, unsichere für „Album oder Titel suchen“.', 'Like the “Tag automatically” button in the library: looks up albums and single tracks on iTunes and Deezer and applies only clear matches. Complete files are left alone, uncertain ones for “Find album or title”.'}" Icon="Wand24">
+                                <ui:ToggleSwitch IsChecked="{Binding AutoTagOnLoad}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Cover automatisch einbetten', 'Embed covers automatically'}" Description="{l:T 'Beim automatischen Taggen das Titelbild mitnehmen, wenn eine Datei noch keins hat.', 'Take the front cover along when tagging automatically, if a file has none yet.'}" Icon="ImageAdd24">
+                                <ui:ToggleSwitch IsChecked="{Binding AutoCover}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Covergröße', 'Cover size'}" Description="{l:T 'Höchstgröße der eingebetteten Cover. 600 × 600 zeigt jedes Gerät, auch ältere Autoradios; größere sind schärfer auf Handy und Fernseher.', 'Maximum size of embedded covers. Every device shows 600 × 600, older car stereos too; larger ones are sharper on phones and TVs.'}" Icon="Image24">
+                                <ComboBox ItemsSource="{Binding CoverChoices}" SelectedValue="{Binding CoverValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Liedtexte zeitgenau einbetten', 'Embed time-synced lyrics'}" Description="{l:T 'Mit Zeitmarken (LRC), wo LRCLIB sie hat: Player mit Karaoke-Anzeige laufen mit. Andere zeigen die Zeitmarken mit an, darum aus = reiner Text.', 'With time stamps (LRC) where LRCLIB has them: players with a karaoke view follow along. Others show the time stamps too, so off = plain text.'}" Icon="TextQuote24">
+                                <ui:ToggleSwitch IsChecked="{Binding LyricsSynced}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <Border Margin="0,16,0,0" Padding="16,12" Style="{StaticResource Card}">
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{l:T 'Tags und Cover kommen von der iTunes-Suche (Apple) und von Deezer, beide kostenlos und ohne Konto. Gesendet werden nur Album, Interpret und Titel der Suche, keine Dateien. Cover werden als Standard-JPEG (baseline, RGB, ein Titelbild) eingebettet, MP3 mit ID3v2.3: so zeigen sie auch Autoradios, ältere Player und Fernseher.', 'Tags and covers come from the iTunes search (Apple) and from Deezer, both free and without an account. Only album, artist and title of the search are sent, no files. Covers are embedded as standard JPEG (baseline, RGB, one front cover), MP3 with ID3v2.3: so car stereos, older players and TVs show them too.'}" />
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="{l:T 'Daten und Info', 'Data and info'}">
+                <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,24">
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Einstellungen', 'Settings'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Sichern und wiederherstellen', 'Back up and restore'}" Description="{l:T 'Alle Einstellungen in einer Datei, etwa für einen neuen PC. Wiederherstellen übernimmt sie beim Neustart, der alte Stand bleibt erhalten.', 'All settings in one file, e.g. for a new PC. Restore applies them on restart, the previous state is kept.'}" Icon="Save24">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Margin="0,0,8,0" Command="{Binding BackupSettingsCommand}" Content="{l:T 'Sichern …', 'Back up …'}" Icon="{ui:SymbolIcon Save24}" />
+                                    <ui:Button Command="{Binding RestoreSettingsCommand}" Content="{l:T 'Wiederherstellen …', 'Restore …'}" Icon="{ui:SymbolIcon ArrowReset24}" />
+                                </StackPanel>
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <Border Margin="0,16,0,0" Padding="20,16" Style="{StaticResource Card}">
+                            <DockPanel>
+                                <Image Width="64" Height="64" Margin="0,0,18,0" VerticalAlignment="Top" Source="/Assets/icon-256.png" />
+                                <StackPanel>
+                                    <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding VersionText}" />
+                                    <TextBlock Margin="0,2,0,8" Style="{StaticResource Muted}" Text="{l:T 'Ordnet Musiksammlungen: Tags, Cover, Namen und Formate.', 'Tidies music collections: tags, covers, names and formats.'}" />
+                                    <ui:Button HorizontalAlignment="Left" Command="{Binding OpenProjectCommand}" Content="GitHub" Icon="{ui:SymbolIcon Code24}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Page>
