@@ -40,19 +40,24 @@
             OpenPaneLength="210"
             PaneDisplayMode="Left">
             <ui:NavigationView.MenuItems>
-                <ui:NavigationViewItem Content="{l:T 'Bibliothek', 'Library'}" TargetPageType="{x:Type pages:LibraryPage}" ToolTip="{l:T 'Bibliothek: Titel laden, Tags und Cover bearbeiten, bei iTunes und Deezer suchen', 'Library: load tracks, edit tags and covers, search iTunes and Deezer'}">
+                <ui:NavigationViewItem Content="{l:T 'Laufwerke', 'Drives'}" TargetPageType="{x:Type pages:DrivesPage}" ToolTip="{l:T 'Laufwerke: Festplatten, SSDs, USB-Sticks, Speicherkarten und Abbilder durchsuchen', 'Drives: search hard disks, SSDs, USB sticks, memory cards and images'}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:SymbolIcon Symbol="Library24" />
+                        <ui:SymbolIcon Symbol="HardDrive24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="{l:T 'Umbenennen', 'Rename'}" TargetPageType="{x:Type pages:RenamePage}" ToolTip="{l:T 'Umbenennen: Dateien und Ordner nach Tags benennen', 'Rename: name files and folders after their tags'}">
+                <ui:NavigationViewItem Content="{l:T 'Handy', 'Phone'}" TargetPageType="{x:Type pages:PhonePage}" ToolTip="{l:T 'Handy: Android-Papierkorb, Vorschaubilder und Messenger-Medien über USB-Debugging', 'Phone: Android recycle bin, thumbnails and messenger media via USB debugging'}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:SymbolIcon Symbol="Rename24" />
+                        <ui:SymbolIcon Symbol="Phone24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="{l:T 'Konvertieren', 'Convert'}" TargetPageType="{x:Type pages:ConvertPage}" ToolTip="{l:T 'Konvertieren: komprimieren und Format wechseln', 'Convert: compress and change format'}">
+                <ui:NavigationViewItem Content="{l:T 'Funde', 'Found'}" TargetPageType="{x:Type pages:ResultsPage}" ToolTip="{l:T 'Funde: ansehen, auswählen und retten', 'Found: view, pick and recover'}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:SymbolIcon Symbol="ArrowSwap24" />
+                        <ui:SymbolIcon Symbol="DocumentSearch24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="{l:T 'Abbild', 'Image'}" TargetPageType="{x:Type pages:ImagePage}" ToolTip="{l:T 'Abbild: ein Laufwerk Sektor für Sektor sichern, bevor es weiter leidet', 'Image: copy a drive sector by sector before it gets worse'}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Copy24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
             </ui:NavigationView.MenuItems>

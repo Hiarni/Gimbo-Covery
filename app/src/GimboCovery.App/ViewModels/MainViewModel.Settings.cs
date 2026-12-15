@@ -2,8 +2,6 @@ using System.Diagnostics;
 using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GimboCovery.Core.Audio;
-using GimboCovery.Core.Media;
 using GimboCovery.Core.Settings;
 using GimboCovery.Core.Util;
 using ThemeMode = GimboCovery.Core.Settings.ThemeMode;
@@ -23,26 +21,6 @@ public sealed partial class MainViewModel
 
     public static List<Choice> ThemeChoices { get; } =
         [new(L.T("Wie Windows", "Like Windows"), (int)ThemeMode.System), new(L.T("Hell", "Light"), (int)ThemeMode.Light), new(L.T("Dunkel", "Dark"), (int)ThemeMode.Dark)];
-
-    public static List<Choice> OpusChoices { get; } = new[] { 96, 128, 160, 192, 256 }.Select(k => new Choice($"{k} kbit/s", k)).ToList();
-    public static List<Choice> AacChoices { get; } = new[] { 128, 192, 256, 320 }.Select(k => new Choice($"{k} kbit/s", k)).ToList();
-
-    /// <summary>MP3: negative Werte = VBR-Stufe (−1 = V0 …), positive = feste Bitrate.</summary>
-    public static List<Choice> Mp3Choices { get; } =
-        [new(L.T("V0, variabel (ca. 245 kbit/s)", "V0, variable (about 245 kbit/s)"), -1), new(L.T("V2, variabel (ca. 190 kbit/s)", "V2, variable (about 190 kbit/s)"), -3),
-         new("320 kbit/s", 320), new("256 kbit/s", 256), new("192 kbit/s", 192)];
-
-    public static List<Choice> CoverChoices { get; } =
-        [new(L.T("500 × 500 (sehr alte Geräte)", "500 × 500 (very old devices)"), 500), new(L.T("600 × 600 (jedes Gerät, empfohlen)", "600 × 600 (every device, recommended)"), 600),
-         new(L.T("1000 × 1000 (neuere Geräte)", "1000 × 1000 (newer devices)"), 1000), new(L.T("1200 × 1200 (Handy, PC, Fernseher)", "1200 × 1200 (phone, PC, TV)"), 1200)];
-
-    public static List<Choice> ParallelChoices { get; } = Enumerable.Range(1, Math.Min(16, Environment.ProcessorCount)).Select(i => new Choice(i.ToString(), i)).ToList();
-
-    public static List<Choice> OutputChoices { get; } =
-        [new(L.T("Neben der Quelle, Unterordner je Format", "Next to the source, subfolder per format"), (int)OutputMode.SubFolder),
-         new(L.T("Neben der Quelle", "Next to the source"), (int)OutputMode.SameFolder),
-         new(L.T("Quelle ersetzen (alte Datei in den Papierkorb)", "Replace the source (old file to the recycle bin)"), (int)OutputMode.Replace),
-         new(L.T("Eigener Ordner (gleiche Ordnerstruktur)", "Own folder (same folder structure)"), (int)OutputMode.Folder)];
 
     public int LanguageValue
     {
@@ -67,42 +45,6 @@ public sealed partial class MainViewModel
         }
     }
 
-    public int OpusValue { get => Settings.OpusKbps; set => Set(() => Settings.OpusKbps = value); }
-    public int AacValue { get => Settings.AacKbps; set => Set(() => Settings.AacKbps = value); }
-    public int CoverValue { get => Settings.CoverSize; set => Set(() => Settings.CoverSize = value); }
-    public int ParallelValue { get => Settings.Parallel; set => Set(() => Settings.Parallel = value); }
-
-    public int Mp3Value
-    {
-        get => Settings.Mp3Kbps > 0 ? Settings.Mp3Kbps : -1 - Settings.Mp3Vbr;
-        set => Set(() =>
-        {
-            Settings.Mp3Kbps = value > 0 ? value : 0;
-            Settings.Mp3Vbr = value > 0 ? 0 : -1 - value;
-        });
-    }
-
-    public int OutputValue
-    {
-        get => (int)Settings.OutputMode;
-        set
-        {
-            Set(() => Settings.OutputMode = (OutputMode)value, nameof(IsOwnFolder), nameof(OutputValue));
-            if (IsOwnFolder && Settings.OutputFolder.Length == 0) PickOutputFolder();
-        }
-    }
-
-    public bool IsOwnFolder => Settings.OutputMode == OutputMode.Folder;
-
-    public string OutputFolder
-    {
-        get => Settings.OutputFolder;
-        set => Set(() => Settings.OutputFolder = value.Trim());
-    }
-
-    public bool ConvertLossy { get => Settings.ConvertLossy; set => Set(() => Settings.ConvertLossy = value, nameof(ConvertLossy)); }
-    public bool NormalizeOnConvert { get => Settings.NormalizeOnConvert; set => Set(() => Settings.NormalizeOnConvert = value, nameof(NormalizeOnConvert)); }
-    public bool LyricsSynced { get => Settings.LyricsSynced; set => Set(() => Settings.LyricsSynced = value, nameof(LyricsSynced)); }
     public static List<Choice> UpdateChoices { get; } =
         [new(L.T("Nur per Knopf", "Only on request"), (int)UpdateMode.Manual),
          new(L.T("Suchen und Bescheid geben", "Check and notify"), (int)UpdateMode.Notify),
@@ -110,38 +52,13 @@ public sealed partial class MainViewModel
 
     public int UpdateValue { get => (int)Settings.Updates; set => Set(() => Settings.Updates = (UpdateMode)value); }
 
-    public bool StartWithWindows { get => Settings.StartWithWindows; set => Set(() => Settings.StartWithWindows = value, nameof(StartWithWindows)); }
-    public bool StartMinimized { get => Settings.StartMinimized; set => Set(() => Settings.StartMinimized = value); }
-    public bool ShowTrayIcon { get => Settings.ShowTrayIcon; set => Set(() => Settings.ShowTrayIcon = value, nameof(ShowTrayIcon)); }
-    public bool MinimizeToTray { get => Settings.MinimizeToTray; set => Set(() => Settings.MinimizeToTray = value); }
-    public bool CloseToTray { get => Settings.CloseToTray; set => Set(() => Settings.CloseToTray = value); }
-    public bool AutoTagOnLoad { get => Settings.AutoTagOnLoad; set => Set(() => Settings.AutoTagOnLoad = value); }
-    public bool AutoCover { get => Settings.AutoCover; set => Set(() => Settings.AutoCover = value); }
-    public bool ReopenLast { get => Settings.ReopenLast; set => Set(() => Settings.ReopenLast = value); }
-
-    /// <summary>Infobereich und Autostart wirken lassen (App hört darauf).</summary>
-    public event Action? ShellSettingsChanged;
+    public bool HideEmpty { get => Settings.HideEmpty; set { Set(() => Settings.HideEmpty = value); RefreshView(); } }
 
     private void Set(Action change, params string[] also)
     {
         change();
         SaveSettings();
         foreach (var p in also) OnPropertyChanged(p);
-        ShellSettingsChanged?.Invoke();
-        OnPropertyChanged(nameof(TargetHint));
-        OnPropertyChanged(nameof(OutputText));
-        if (!Converting && ConvertRows.Count > 0) RefreshConvert();
-    }
-
-    [RelayCommand]
-    private void PickOutputFolder()
-    {
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = L.T("Zielordner für umgewandelte Dateien", "Target folder for converted files") };
-        if (App.Demo is not null) return;
-        if (Settings.OutputFolder.Length > 0 && Directory.Exists(Settings.OutputFolder)) dlg.InitialDirectory = Settings.OutputFolder;
-        if (dlg.ShowDialog() != true) return;
-        OutputFolder = dlg.FolderName;
-        OnPropertyChanged(nameof(OutputFolder));
     }
 
     // ---------- Daten und Info ----------
@@ -230,7 +147,7 @@ public sealed partial class MainViewModel
     public void InstallIfAutomatic()
     {
         // nicht, solange ein Dialog offen ist (Prüffenster, Rückfrage, Suche): der Neustart verwürfe, was dort wartet
-        if (Settings.Updates == UpdateMode.Automatic && UpdateReady && Jobs.Count == 0 && !Online && !_installing
+        if (Settings.Updates == UpdateMode.Automatic && UpdateReady && Jobs.Count == 0 && !_installing
             && System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().All(w => w == System.Windows.Application.Current.MainWindow || !w.IsVisible))
             _ = InstallUpdate();
     }

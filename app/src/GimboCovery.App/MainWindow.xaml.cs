@@ -11,12 +11,6 @@ public partial class MainWindow : FluentWindow
 {
     private const double DefaultWidth = 1320, DefaultHeight = 860;
     private bool _closeConfirmed;
-    private bool _reallyClose;
-
-    /// <summary>Fenster in den Infobereich versteckt (für den einmaligen Hinweis).</summary>
-    public event Action? HiddenToTray;
-
-    private bool TrayOn => App.Demo is null && App.Vm.Settings.ShowTrayIcon;
 
     public MainWindow()
     {
@@ -36,10 +30,10 @@ public partial class MainWindow : FluentWindow
             RestorePlace(App.Vm.Settings.Window);
         }
         if (App.Demo is not null) WindowBackdropType = WindowBackdropType.None;
-        // Startseite nicht speichern: immer die Bibliothek (Gimbo-Oberflaeche.md).
+        // Startseite nicht speichern: immer die Laufwerke (Gimbo-Oberflaeche.md).
         Loaded += (_, _) =>
         {
-            RootNavigation.Navigate(typeof(LibraryPage));
+            RootNavigation.Navigate(typeof(DrivesPage));
             if (App.Demo is not null) return;
             // Seitenleiste offen oder zu wie beim letzten Mal (wie Gimbo Converter)
             RootNavigation.IsPaneOpen = App.Vm.Settings.SidebarOpen;
@@ -47,58 +41,32 @@ public partial class MainWindow : FluentWindow
             RootNavigation.PaneClosed += (_, _) => RememberSidebar(false);
         };
         Closing += OnClosing;
-        StateChanged += (_, _) =>
-        {
-            if (WindowState == WindowState.Minimized && TrayOn && App.Vm.Settings.MinimizeToTray) ToTray();
-        };
     }
 
     private void OnExitClick(object sender, RoutedEventArgs e) => Exit();
 
-    /// <summary>Wirklich beenden (Knopf „Beenden“, Menü im Infobereich), nicht nur in den Infobereich.</summary>
-    public void Exit()
-    {
-        _reallyClose = true;
-        if (!IsVisible) Show();
-        Close();
-    }
-
-    private void ToTray()
-    {
-        Hide();
-        HiddenToTray?.Invoke();
-    }
+    public void Exit() => Close();
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (!_reallyClose && TrayOn && App.Vm.Settings.CloseToTray)
-        {
-            e.Cancel = true;
-            App.Vm.Settings.Window = CurrentPlace();
-            App.Vm.SaveSettings();
-            ToTray();
-            return;
-        }
         if (!_closeConfirmed && App.Vm.Jobs.FirstOrDefault() is { } job)
         {
             e.Cancel = true;
-            // Speichern, Umbenennen und Updates lassen sich nicht abbrechen: mittendrin beenden könnte Dateien beschädigen
+            // Updates lassen sich nicht abbrechen: mittendrin beenden könnte das Programm beschädigen
             if (App.Vm.Jobs.Any(j => !j.CanCancel))
             {
                 App.Vm.Show(L.T($"Bitte kurz warten, bis „{job.Title}“ fertig ist, dann beenden.", $"Please wait a moment until “{job.Title}” is done, then exit."), Wpf.Ui.Controls.InfoBarSeverity.Warning);
-                _reallyClose = false;
                 return;
             }
             var answer = await new Wpf.Ui.Controls.MessageBox
             {
                 Title = "Gimbo Covery",
-                Content = L.T($"Es läuft noch: {job.Title}. Abbrechen und beenden? Fertige Dateien bleiben.", $"Still running: {job.Title}. Cancel and exit? Finished files are kept."),
+                Content = L.T($"Es läuft noch: {job.Title}. Abbrechen und beenden? Schon gerettete Dateien bleiben.", $"Still running: {job.Title}. Cancel and exit? Files already recovered are kept."),
                 PrimaryButtonText = L.T("Beenden", "Exit"),
                 CloseButtonText = L.T("Weiterlaufen lassen", "Keep running"),
             }.ShowDialogAsync();
             if (answer != Wpf.Ui.Controls.MessageBoxResult.Primary)
             {
-                _reallyClose = false;
                 return;
             }
             foreach (var j in App.Vm.Jobs.ToList()) j.CancelCommand.Execute(null);
