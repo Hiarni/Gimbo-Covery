@@ -1,24 +1,21 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Windows.Data;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GimboCovery.Core.Audio;
-using GimboCovery.Core.Rename;
+using GimboCovery.Core;
+using GimboCovery.Core.Disk;
+using GimboCovery.Core.Model;
 using GimboCovery.Core.Settings;
 using GimboCovery.Core.Util;
 using Wpf.Ui.Controls;
 
 namespace GimboCovery.App.ViewModels;
 
-/// <summary>Ein Ansichtsmodell für alle Seiten: geladene Titel, Auswahl, Tags, Umbenennen, Konvertieren, Einstellungen.</summary>
+/// <summary>Ein Ansichtsmodell für alle Seiten: Laufwerke, Suche, Funde, Retten, Abbild, Handy, Einstellungen.</summary>
 public sealed partial class MainViewModel : ObservableObject
 {
     public SettingsStore Store { get; }
     public AppSettings Settings { get; }
-
-    public ObservableCollection<TrackRow> Tracks { get; } = [];
 
     /// <summary>Laufende Vorgänge; jede Seite zeigt sie als Fortschrittskarte, die Taskleiste den ersten.</summary>
     public ObservableCollection<Job> Jobs { get; } = [];
@@ -28,105 +25,48 @@ public sealed partial class MainViewModel : ObservableObject
 
     public double TaskbarValue => Jobs.FirstOrDefault()?.Value ?? 0;
 
-    public Job StartJob(string title, Wpf.Ui.Controls.SymbolRegular icon, Action? cancel = null) => Job.Start(Jobs, title, icon, cancel);
+    public Job StartJob(string title, SymbolRegular icon, Action? cancel = null) => Job.Start(Jobs, title, icon, cancel);
 
-    /// <summary>
-    /// Ein Vorgang nach dem anderen: Umwandeln, Speichern, Umbenennen, Taggen und Updates greifen auf dieselben Dateien zu.
-    /// Läuft schon etwas, Hinweis und true.
-    /// </summary>
+    /// <summary>Ein Vorgang nach dem anderen (Suche, Retten, Abbild lesen dieselben Laufwerke). Läuft schon etwas, Hinweis und true.</summary>
     public bool Waiting()
     {
-        if (Jobs.Count == 0 && !Online) return false;
-        Show(Jobs.FirstOrDefault() is { } j ? L.T($"Bitte warten, bis „{j.Title}“ fertig ist.", $"Please wait until “{j.Title}” is done.")
-                                           : L.T("Bitte warten, bis die Online-Suche fertig ist.", "Please wait until the online search is done."), InfoBarSeverity.Warning);
+        if (Jobs.FirstOrDefault() is not { } j) return false;
+        Show(L.T($"Bitte warten, bis „{j.Title}“ fertig ist.", $"Please wait until “{j.Title}” is done."), InfoBarSeverity.Warning);
         return true;
     }
-    public ICollectionView TracksView { get; }
 
-    /// <summary>Zuletzt geladener Ordner: Grundlage für Umbenennen und die Ordnerstruktur beim Konvertieren.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Summary))]
-    private string _root = "";
-
-    [ObservableProperty]
-    private string _search = "";
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Summary))]
-    private bool _busy;
-
-    [ObservableProperty]
-    private string _notice = "";
-
-    [ObservableProperty]
-    private InfoBarSeverity _noticeSeverity = InfoBarSeverity.Informational;
-
-    [ObservableProperty]
-    private bool _noticeOpen;
+    [ObservableProperty] private string _notice = "";
+    [ObservableProperty] private InfoBarSeverity _noticeSeverity = InfoBarSeverity.Informational;
+    [ObservableProperty] private bool _noticeOpen;
 
     private readonly DispatcherTimer _noticeTimer = new();
-    private readonly DispatcherTimer _countsTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
 
-    private void CountsLater()
-    {
-        _countsTimer.Stop();
-        _countsTimer.Start();
-    }
+    /// <summary>Seitenwechsel aus dem Ansichtsmodell (nach dem Start einer Suche zu den Funden).</summary>
+    public event Action<Type>? Navigate;
 
     public MainViewModel(SettingsStore store, AppSettings settings)
     {
         Store = store;
         Settings = settings;
-        TracksView = CollectionViewSource.GetDefaultView(Tracks);
-        TracksView.Filter = o => o is TrackRow r && r.Matches(Search.Trim()) && FilterOk(r);
-        // Zähler der Filter gebündelt neu rechnen: beim Laden kommt jede Zeile einzeln
-        _countsTimer.Tick += (_, _) =>
-        {
-            _countsTimer.Stop();
-            UpdateCounts();
-            if (LibFilter != "All") TracksView.Refresh();
-        };
         Jobs.CollectionChanged += (_, e) =>
         {
             foreach (Job j in e.NewItems ?? Array.Empty<Job>())
                 j.PropertyChanged += (_, p) => { if (p.PropertyName == nameof(Job.Value)) OnPropertyChanged(nameof(TaskbarValue)); };
             OnPropertyChanged(nameof(TaskbarState));
             OnPropertyChanged(nameof(TaskbarValue));
-        };
-        Tracks.CollectionChanged += (_, _) =>
-        {
-            OnPropertyChanged(nameof(Summary));
-            OnPropertyChanged(nameof(HasTracks));
-            CountsLater();
+            OnPropertyChanged(nameof(Busy));
         };
         _noticeTimer.Tick += (_, _) =>
         {
             _noticeTimer.Stop();
             NoticeOpen = false;
         };
-        RenameSource = new FileSource(this, p => Settings.RenamePaths = p);
-        ConvertSource = new FileSource(this, p => Settings.ConvertPaths = p);
-        RenameSource.Changed += RefreshRename;
-        ConvertSource.Changed += RefreshConvert;
-        RenameSource.CheckedChanged += UpdateRenameSummary;
-        ConvertSource.CheckedChanged += UpdateConvertSummary;
-        _target = settings.Target;
-        _renamePattern = settings.RenamePattern == Renamer.DefaultPattern ? Renamer.Localize(Renamer.DefaultPattern) : settings.RenamePattern;
-        LoadTemplates();
-        CanUndoRename = Core.Rename.Renamer.LoadJournal(store.RenameJournal) is not null;
+        InitResults();
     }
 
-    public bool HasTracks => Tracks.Count > 0;
-
-    public string Summary => Busy ? L.T("Lädt …", "Loading …")
-        : Tracks.Count == 0 ? L.T("Ordner oder Dateien laden oder hierher ziehen.", "Load or drop a folder or files.")
-        : $"{(Root.Length > 0 ? Root + " · " : "")}{L.T($"{Tracks.Count} Titel", $"{Tracks.Count} tracks")}"
-          + (Tracks.Count(t => t.Untagged) is > 0 and var n ? L.T($" · {n} ohne Tags", $" · {n} untagged") : "");
-
-    partial void OnSearchChanged(string value) => TracksView.Refresh();
+    public bool Busy => Jobs.Count > 0;
 
     /// <summary>Hinweisleiste: schließt sich nach 10 s, Fehler nach 20 s (wie Gimbo Bench).</summary>
-    /// <param name="sticky">Bleibt stehen, bis die nächste Meldung kommt (Fortschritt).</param>
     public void Show(string text, InfoBarSeverity severity = InfoBarSeverity.Informational, bool sticky = false)
     {
         Notice = text;
@@ -143,158 +83,218 @@ public sealed partial class MainViewModel : ObservableObject
         if (!Store.TrySave(Settings)) Show(L.T("Einstellungen nicht gespeichert: ", "Settings not saved: ") + Store.LastSaveError, InfoBarSeverity.Error);
     }
 
-    [RelayCommand]
-    private async Task OpenFolder()
+    // ---------- Laufwerke ----------
+
+    public ObservableCollection<SourceRow> Sources { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSource), nameof(SourceHint), nameof(CanQuick))]
+    private SourceRow? _source;
+
+    public bool HasSource => Source is not null;
+
+    /// <summary>Schnellsuche braucht ein Dateisystem (nicht für ganze Datenträger).</summary>
+    public bool CanQuick => Source is { Kind: not SourceKind.Disk };
+
+    /// <summary>Was die Auswahl bedeutet: Chancen auf SSDs, Systemlaufwerk, ganzer Datenträger.</summary>
+    public string SourceHint => Source switch
     {
-        var dlg = new Microsoft.Win32.OpenFolderDialog
-        {
-            Title = L.T("Ordner mit Musik wählen", "Choose a music folder"),
-            InitialDirectory = Directory.Exists(Settings.LastFolder) ? Settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyMusic),
-        };
-        if (dlg.ShowDialog() == true) await LoadAsync([dlg.FolderName], replace: true);
-    }
+        null => L.T("Ein Laufwerk wählen.", "Choose a drive."),
+        { TrimWarning: true } => L.T("SSD mit TRIM: Windows leert gelöschte Bereiche meist sofort. Papierkorb und Schattenkopien helfen trotzdem, die Suche nach gelöschten Dateien findet oft nur noch Namen.",
+                                     "SSD with TRIM: Windows usually wipes deleted areas right away. The recycle bin and shadow copies still help; the search for deleted files often finds only names."),
+        { Kind: SourceKind.Disk } => L.T("Ganzer Datenträger: nur die Tiefensuche, sie durchsucht jeden Sektor, auch verlorene und formatierte Partitionen.",
+                                         "Whole disk: deep scan only; it searches every sector, including lost and formatted partitions."),
+        { Fs: FsType.Unknown } => L.T("Kein bekanntes Dateisystem (formatiert oder beschädigt): die Tiefensuche findet Dateien an ihrem Inhalt.",
+                                      "No known file system (formatted or damaged): the deep scan finds files by their content."),
+        _ => L.T("Schnellsuche zuerst: findet gelöschte Dateien mit Namen und Ordnern in Sekunden. Die Tiefensuche danach findet mehr, aber ohne Namen.",
+                 "Quick scan first: finds deleted files with names and folders in seconds. The deep scan afterwards finds more, but without names."),
+    };
+
+    public bool IsAdmin { get; } = new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent())
+        .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
 
     [RelayCommand]
-    private async Task AddFiles()
+    public async Task RefreshDrives()
+    {
+        if (App.Demo is not null) return;
+        var disks = await Task.Run(Drives.List);
+        var keep = Source?.Title;
+        Sources.Clear();
+        foreach (var d in disks)
+        {
+            Sources.Add(new SourceRow
+            {
+                Kind = SourceKind.Disk,
+                Title = d.Model.Length > 0 ? d.Model : L.T($"Datenträger {d.Number}", $"Disk {d.Number}"),
+                Detail = string.Join(" · ", new[] { d.Bus, d.Ssd switch { true => "SSD", false => "HDD", _ => "" }, d.Removable ? L.T("Wechseldatenträger", "removable") : "" }.Where(s => s.Length > 0)),
+                Open = () => FileDevice.Open(d.Path),
+                DiskNumber = d.Number,
+                Size = d.Size,
+                TrimWarning = d.Ssd == true && d.Trim,
+            });
+            foreach (var v in d.Volumes)
+                Sources.Add(new SourceRow
+                {
+                    Kind = SourceKind.Volume,
+                    Title = v.Root is { } r ? $"{(v.Label.Length > 0 ? v.Label : L.T("Lokaler Datenträger", "Local disk"))} ({r.TrimEnd('\\')})"
+                                            : (v.Label.Length > 0 ? v.Label : L.T("Partition ohne Buchstaben", "Partition without letter")),
+                    Detail = v.IsSystem ? L.T("Windows-Laufwerk", "Windows drive") : "",
+                    Open = v.Open,
+                    Root = v.Root,
+                    DiskNumber = d.Number,
+                    Fs = v.Fs,
+                    Size = v.Size,
+                    TrimWarning = d.Ssd == true && d.Trim,
+                });
+        }
+        Source = Sources.FirstOrDefault(s => s.Title == keep);
+        if (!IsAdmin) Show(L.T("Ohne Administratorrechte lassen sich Laufwerke nicht direkt lesen. Gimbo Covery bitte als Administrator starten.",
+                               "Without administrator rights, drives cannot be read directly. Please start Gimbo Covery as administrator."), InfoBarSeverity.Warning, sticky: true);
+    }
+
+    /// <summary>Abbilddatei (.img, .dd, feste .vhd) öffnen: als Quelle mit ihren Partitionen.</summary>
+    [RelayCommand]
+    private void OpenImage()
     {
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Title = L.T("Musikdateien hinzufügen", "Add music files"),
-            Multiselect = true,
-            Filter = L.T("Musik", "Music") + "|" + string.Join(";", Codecs.Extensions.Select(e => "*" + e)),
+            Title = L.T("Abbild öffnen", "Open image"),
+            Filter = L.T("Abbilder", "Images") + "|*.img;*.dd;*.raw;*.bin;*.vhd;*.iso|" + L.T("Alle Dateien", "All files") + "|*.*",
         };
-        if (dlg.ShowDialog() == true) await LoadAsync(dlg.FileNames, replace: false);
+        if (dlg.ShowDialog() != true) return;
+        AddImage(dlg.FileName);
     }
 
-    [RelayCommand]
-    private async Task Reload()
+    public void AddImage(string path)
     {
-        if (Root.Length > 0) await LoadAsync([Root], replace: true);
-        else await LoadAsync(Tracks.Select(t => t.Info.Path).ToList(), replace: true);
-    }
-
-    /// <summary>Lädt Ordner (mit Unterordnern) und Dateien. Ein einzelner Ordner wird zur Grundlage fürs Umbenennen.</summary>
-    public async Task LoadAsync(IReadOnlyList<string> paths, bool replace, bool restoring = false)
-    {
-        if (Busy) return;
-        Busy = true;
         try
         {
-            var folders = paths.Where(Directory.Exists).ToList();
-            var (rows, unreadable) = await ReadAsync(paths);
-            if (replace) Tracks.Clear();
-            var known = Tracks.Select(t => t.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var r in rows.Where(r => known.Add(r.Info.Path))) Tracks.Add(r);
-            // beim Wiederherstellen nicht speichern: abgesteckte Laufwerke fehlen in paths und blieben sonst für immer weg
-            if (!restoring)
+            using var dev = FileDevice.Open(path);
+            var name = Path.GetFileName(path);
+            var parts = Partitions.Read(dev);
+            var first = new SourceRow
             {
-                Settings.LibraryPaths = replace ? [.. paths] : [.. Settings.LibraryPaths.Union(paths, StringComparer.OrdinalIgnoreCase)];
-                SaveSettings();
-            }
-            if (folders.Count == 1 && (replace || Root.Length == 0))
+                Kind = SourceKind.Image,
+                Title = name,
+                Detail = L.T("Abbild", "Image"),
+                Open = () => FileDevice.Open(path),
+                Fs = parts.Count == 0 ? Partitions.Detect(dev) : FsType.Unknown,
+                Size = dev.Length,
+            };
+            Sources.Insert(0, first);
+            int at = 1;
+            foreach (var p in parts)
+                Sources.Insert(at++, new SourceRow
+                {
+                    Kind = SourceKind.Volume,
+                    Title = $"{name} · {L.T("Partition", "Partition")} {p.Index}",
+                    Detail = p.Kind,
+                    Open = () => new OwnedImageSlice(FileDevice.Open(path), p.Offset, p.Length),
+                    Fs = Partitions.Detect(dev.Slice(p.Offset, p.Length)),
+                    Size = p.Length,
+                });
+            Source = parts.Count == 1 ? Sources[1] : first;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Show(ex.Message, InfoBarSeverity.Error);
+        }
+    }
+
+    /// <summary>Partition einer Abbilddatei, die die Datei beim Schließen mitnimmt.</summary>
+    private sealed class OwnedImageSlice(BlockDevice file, long offset, long size) : BlockDevice
+    {
+        private readonly SliceDevice _s = new(file, offset, size);
+        public override long Length => _s.Length;
+        public override int ReadAt(long o, Span<byte> d) => _s.ReadAt(o, d);
+        public override void Dispose()
+        {
+            file.Dispose();
+            base.Dispose();
+        }
+    }
+
+    // ---------- Suche ----------
+
+    private CancellationTokenSource? _scanCts;
+
+    /// <summary>Herkunft der Funde: „Schnellsuche auf USB-Stick (E:)“.</summary>
+    [ObservableProperty] private string _resultsTitle = "";
+    /// <summary>Quelle der Funde (Retten nicht auf denselben Datenträger).</summary>
+    public int ResultsDisk { get; private set; } = -1;
+
+    [RelayCommand]
+    private Task QuickScan() => ScanAsync(deep: false);
+
+    [RelayCommand]
+    private Task DeepScan() => ScanAsync(deep: true);
+
+    private async Task ScanAsync(bool deep)
+    {
+        if (Source is not { } src || Waiting()) return;
+        if (!deep && !CanQuick) return;
+        ClearResults();
+        ResultsTitle = (deep ? L.T("Tiefensuche", "Deep scan") : L.T("Schnellsuche", "Quick scan")) + " · " + src.Title;
+        ResultsDisk = src.DiskNumber;
+        Navigate?.Invoke(typeof(Pages.ResultsPage));
+        _scanCts = new CancellationTokenSource();
+        var job = StartJob(ResultsTitle, deep ? SymbolRegular.ScanText24 : SymbolRegular.Search24, () => _scanCts.Cancel());
+        string stage = "";
+        double fraction = 0;
+        var ctx = new ScanContext(Enqueue, _scanCts.Token, (f, s) =>
+        {
+            fraction = f;
+            stage = s;
+        });
+        // Fortschritt und Funde gebündelt in die Oberfläche (die Suche meldet tausende in der Sekunde)
+        var tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        tick.Tick += (_, _) =>
+        {
+            Flush();
+            job.Update(fraction, L.T($"{ctx.Count:N0} Funde", $"{ctx.Count:N0} found"), stage);
+        };
+        tick.Start();
+        try
+        {
+            await Task.Run(() =>
             {
-                Root = folders[0];
-                Settings.LastFolder = folders[0];
-                Remember(folders[0]);
-                SaveSettings();
-            }
-            else if (replace)
-            {
-                Root = Tracks.Count > 0 ? CommonFolder(Tracks.Select(t => t.Info.Path)) : "";
-            }
-            ReportRead(rows.Length, unreadable);
-            if (rows.Length > 0 && Settings.AutoTagOnLoad && !restoring && App.Demo is null) _ = AutoTagAsync(rows);
+                using var dev = src.Open();
+                if (deep) Scanning.Deep(dev, ctx);
+                else Scanning.Quick(dev, src.Root, ctx);
+                if (dev.BadBytes > 0) _badBytes = dev.BadBytes;
+            });
+            Flush();
+            Show(ctx.Count == 0 ? L.T("Nichts gefunden.", "Nothing found.") + (deep ? "" : L.T(" Die Tiefensuche findet oft noch mehr.", " The deep scan often finds more."))
+                                : L.T($"{ctx.Count:N0} Dateien gefunden.", $"{ctx.Count:N0} files found.") + BadText(),
+                 ctx.Count == 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
+        }
+        catch (OperationCanceledException)
+        {
+            Flush();
+            Show(L.T($"Abgebrochen. {ctx.Count:N0} Funde bis hierher.", $"Cancelled. {ctx.Count:N0} found so far."), InfoBarSeverity.Warning);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Flush();
+            Show((ex is UnauthorizedAccessException ? L.T("Kein Zugriff (Administratorrechte?): ", "No access (administrator rights?): ") : "") + ex.Message, InfoBarSeverity.Error);
         }
         finally
         {
-            Busy = false;
-            OnPropertyChanged(nameof(Summary));
+            tick.Stop();
+            job.End();
+            _scanCts.Dispose();
+            _scanCts = null;
         }
     }
 
-    /// <summary>Ordner (mit Unterordnern) und Dateien einlesen, sortiert nach Pfad; Zahl der unlesbaren Dateien dazu.</summary>
-    public static Task<(TrackRow[] Rows, int Unreadable)> ReadAsync(IReadOnlyList<string> paths) => Task.Run(() =>
+    private long _badBytes;
+
+    private string BadText()
     {
-        var files = paths.Where(File.Exists).Where(Codecs.IsAudio)
-            .Concat(paths.Where(Directory.Exists).SelectMany(SafeEnumerate))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
-        var list = new TrackRow[files.Count];
-        Parallel.For(0, files.Count, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
-        {
-            var info = TagIo.TryRead(files[i], out var err);
-            list[i] = new TrackRow(info, err);
-        });
-        return (list, list.Count(r => r.Error is not null));
-    });
-
-    public void ReportRead(int rows, int unreadable)
-    {
-        if (rows == 0) Show(L.T("Keine Musikdateien gefunden.", "No music files found."), InfoBarSeverity.Warning);
-        else if (unreadable > 0) Show(L.T($"{unreadable} Dateien ließen sich nicht lesen (beschädigt oder unbekanntes Format).", $"{unreadable} files could not be read (damaged or unknown format)."), InfoBarSeverity.Warning);
-    }
-
-    private static IEnumerable<string> SafeEnumerate(string dir)
-    {
-        var opts = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System };
-        foreach (var f in Directory.EnumerateFiles(dir, "*", opts))
-        {
-            if (!IsGimboTemp(f))
-            {
-                if (Codecs.IsAudio(f)) yield return f;
-                continue;
-            }
-            // Zwischendatei vom Speichern (Lied.mp3.gimbo-xxxxxxxx.tmp) oder Umwandeln (Lied.gimbo-xxxxxxxx.opus): nie laden.
-            // Ist sie älter als eine Stunde, blieb sie nach einem Absturz liegen und wird weggeräumt; jüngere schreibt gerade jemand.
-            // Beide Zeiten: eine frische Kopie beim Speichern trägt das alte Änderungsdatum des Lieds, aber ein neues Erstelldatum.
-            var old = DateTime.UtcNow.AddHours(-1);
-            try { if (File.GetLastWriteTimeUtc(f) < old && File.GetCreationTimeUtc(f) < old) File.Delete(f); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        }
-    }
-
-    internal static bool IsGimboTemp(string path) => GimboTemp().IsMatch(Path.GetFileName(path));
-
-    [System.Text.RegularExpressions.GeneratedRegex(@"\.gimbo-[0-9a-f]{8}\.[A-Za-z0-9]+$")]
-    private static partial System.Text.RegularExpressions.Regex GimboTemp();
-
-    public static string CommonFolder(IEnumerable<string> files)
-    {
-        var dirs = files.Select(f => Path.GetDirectoryName(f) ?? "").ToList();
-        var common = dirs[0];
-        foreach (var d in dirs)
-            while (common.Length > 0 && !(d + "\\").StartsWith(common.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
-                common = Path.GetDirectoryName(common) ?? "";
-        return common;
-    }
-
-    /// <summary>Datei neu lesen; dieselbe Datei in Bibliothek, Umbenennen und Konvertieren gleich mit, damit alle Listen stimmen.</summary>
-    private void Refresh(TrackRow row, string? newPath = null)
-    {
-        var old = row.Info.Path;
-        var info = TagIo.TryRead(newPath ?? old, out var err);
-        foreach (var r in Tracks.Concat(RenameSource.Rows).Concat(ConvertSource.Rows).Append(row)
-                     .Where(r => string.Equals(r.Info.Path, old, StringComparison.OrdinalIgnoreCase)))
-        {
-            r.Info = info;
-            r.Error = err;
-        }
-        CountsLater();
-    }
-
-    /// <summary>Viele Dateien nach dem Schreiben neu lesen: im Hintergrund lesen, dann alle Listen in einem Durchgang abgleichen
-    /// (Zeile für Zeile über <see cref="Refresh"/> hinge die Oberfläche bei tausenden Dateien).</summary>
-    private async Task RefreshAsync(IReadOnlyCollection<TrackRow> rows)
-    {
-        var paths = rows.Select(r => r.Info.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var read = await Task.Run(() => paths.ToDictionary(p => p, p => (Info: TagIo.TryRead(p, out var e), Err: e), StringComparer.OrdinalIgnoreCase));
-        foreach (var r in Tracks.Concat(RenameSource.Rows).Concat(ConvertSource.Rows).Concat(rows))
-            if (read.TryGetValue(r.Info.Path, out var x))
-            {
-                r.Info = x.Info;
-                r.Error = x.Err;
-            }
-        CountsLater();
+        if (_badBytes == 0) return "";
+        var t = L.T($" {Fmt.Bytes(_badBytes)} waren unlesbar: das Laufwerk ist beschädigt, erst ein Abbild anlegen und daraus retten.",
+                    $" {Fmt.Bytes(_badBytes)} were unreadable: the drive is damaged; create an image first and recover from it.");
+        _badBytes = 0;
+        return t;
     }
 }
