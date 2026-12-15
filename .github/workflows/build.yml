@@ -201,7 +201,7 @@ jobs:
             $de
             ''
             Get-Fixes $defix
-            "**Setup** (empfohlen): ``Gimbo-Covery-Setup-$env:VERSION.exe`` ausführen, installiert nach „Programme“, mit Startmenü-Eintrag und Deinstallation. **Portabel**: ``Gimbo-Covery-$env:VERSION.zip`` entpacken und ``Gimbo Covery.exe`` starten. Gimbo Covery braucht Administratorrechte, weil es Laufwerke direkt liest.", ''
+            "**Setup** (empfohlen): ``Gimbo-Covery-Setup-$env:VERSION.exe`` ausführen, installiert in den Ordner Programme, mit Startmenü-Eintrag und Deinstallation. **Portabel**: ``Gimbo-Covery-$env:VERSION.zip`` entpacken und ``Gimbo Covery.exe`` starten. Gimbo Covery braucht Administratorrechte, weil es Laufwerke direkt liest.", ''
             '### <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> English', ''
             $en
             ''
