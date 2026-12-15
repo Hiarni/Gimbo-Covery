@@ -12,7 +12,7 @@
 
 </div>
 
-## 0.1.0
+## 1.0.0
 
 - First version: brings back deleted files from hard disks, USB sticks and memory cards
 - Quick scan with names and folders on NTFS, FAT12/16/32 and exFAT, plus Windows recycle bin and shadow copies

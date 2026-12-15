@@ -12,7 +12,7 @@
 
 </div>
 
-## 0.1.0
+## 1.0.0
 
 - Erste Version: gelöschte Dateien von Festplatten, USB-Sticks und Speicherkarten zurückholen
 - Schnellsuche mit Namen und Ordnern auf NTFS, FAT12/16/32 und exFAT, dazu Windows-Papierkorb und Schattenkopien

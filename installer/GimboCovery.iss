@@ -1,6 +1,6 @@
 ; Gimbo Covery - Setup (Inno Setup 6), abgeleitet vom Setup des Gimbo Converters
 ; Gebaut im GitHub-Workflow nach "dotnet publish":
-;   iscc /DAppVersion=0.1.0 /DSourceDir=..\publish installer\GimboCovery.iss
+;   iscc /DAppVersion=1.0.0 /DSourceDir=..\publish installer\GimboCovery.iss
 ; Ergebnis: setup-out\Gimbo-Covery-Setup.exe (der Workflow benennt sie mit Version um).
 ; Die AppId ist fest (für Updates und ein späteres winget-Manifest).
 ;
