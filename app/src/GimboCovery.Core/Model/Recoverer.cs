@@ -24,6 +24,7 @@ public static class Recoverer
                 path = TargetPath(target, f);
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 path = Unique(path);
+                long written = 0;
                 using (var src = f.Open())
                 using (var dst = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16))
                 {
@@ -32,9 +33,13 @@ public static class Recoverer
                     {
                         ct.ThrowIfCancellationRequested();
                         dst.Write(buf, 0, n);
-                        bytes += n;
+                        written += n;
                     }
                 }
+                // zu kurz (Handy abgesteckt, Datei inzwischen weg): nicht als gerettet zählen
+                if (f.Size > 0 && written != f.Size)
+                    throw new IOException(L.T($"Unvollständig ({Fmt.Bytes(written)} von {Fmt.Bytes(f.Size)}).", $"Incomplete ({Fmt.Bytes(written)} of {Fmt.Bytes(f.Size)})."));
+                bytes += written;
                 if (f.Modified is { } m && m.Year > 1980 && m < DateTime.Now.AddDays(2)) File.SetLastWriteTime(path, m);
                 saved++;
             }

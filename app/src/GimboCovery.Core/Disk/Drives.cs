@@ -37,21 +37,7 @@ public sealed class VolumeEntry
     public BlockDevice Open()
     {
         if (Root is not null) return FileDevice.Open(@"\\.\" + Root[..2]);
-        var disk = FileDevice.Open(Disk.Path);
-        return new OwnedSlice(disk, Offset, Size);
-    }
-
-    /// <summary>Ausschnitt, der sein Gerät beim Schließen mitnimmt.</summary>
-    private sealed class OwnedSlice(BlockDevice disk, long offset, long size) : BlockDevice
-    {
-        private readonly SliceDevice _s = new(disk, offset, size);
-        public override long Length => _s.Length;
-        public override int ReadAt(long o, Span<byte> d) => _s.ReadAt(o, d);
-        public override void Dispose()
-        {
-            disk.Dispose();
-            base.Dispose();
-        }
+        return new SliceDevice(FileDevice.Open(Disk.Path), Offset, Size, owns: true);
     }
 }
 

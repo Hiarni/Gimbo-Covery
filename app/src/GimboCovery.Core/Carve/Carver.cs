@@ -44,6 +44,8 @@ public static partial class Carver
                     var hit = probe(src, at);
                     if (hit is null || hit.Size < MinSize(hit.Ext)) continue;
                     Report(dev, ctx, at, hit, ++number);
+                    // nur über vollständige Funde springen: eine unbekannte Länge (MP4 mit Größe 0) reicht sonst bis zum Laufwerksende
+                    if (!hit.Complete) continue;
                     long after = (at + hit.Size + 511) / 512 * 512;
                     if (after >= pos + len)
                     {

@@ -20,9 +20,6 @@ internal static unsafe class Native
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool DeviceIoControl(SafeFileHandle h, uint code, void* inBuf, int inSize, void* outBuf, int outSize, out int returned, IntPtr overlapped);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    public static extern bool GetVolumeInformationW(string root, char* name, int nameSize, out uint serial, out uint maxComp, out uint flags, char* fs, int fsSize);
-
     public static long DeviceLength(SafeFileHandle h)
     {
         long len;

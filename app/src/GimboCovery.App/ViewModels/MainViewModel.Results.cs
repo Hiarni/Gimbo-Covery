@@ -30,13 +30,18 @@ public sealed partial class MainViewModel
     [ObservableProperty] private string _previewText = "";
 
     public int CountAll => Found.Count;
-    public int CountPhoto => Count(FileKind.Photo);
-    public int CountVideo => Count(FileKind.Video);
-    public int CountMusic => Count(FileKind.Music);
-    public int CountDocument => Count(FileKind.Document);
-    public int CountArchive => Count(FileKind.Archive);
-    public int CountOther => Count(FileKind.Other);
-    private int Count(FileKind k) => Found.Count(f => f.File.Kind == k);
+    public int CountPhoto => _kinds[(int)FileKind.Photo];
+    public int CountVideo => _kinds[(int)FileKind.Video];
+    public int CountMusic => _kinds[(int)FileKind.Music];
+    public int CountDocument => _kinds[(int)FileKind.Document];
+    public int CountArchive => _kinds[(int)FileKind.Archive];
+    public int CountOther => _kinds[(int)FileKind.Other];
+
+    /// <summary>Funde je Art, einmal je Änderung gezählt (nicht sechsmal durch die ganze Liste).</summary>
+    private readonly int[] _kinds = new int[Enum.GetValues<FileKind>().Length];
+
+    /// <summary>Während „Alle markieren“: nicht nach jeder Zeile die Summe neu rechnen.</summary>
+    private bool _bulkMark;
 
     public bool HasFound => Found.Count > 0;
     public int MarkedCount => Found.Count(f => f.Marked);
@@ -71,6 +76,8 @@ public sealed partial class MainViewModel
 
     private void Counts()
     {
+        Array.Clear(_kinds);
+        foreach (var r in Found) _kinds[(int)r.File.Kind]++;
         foreach (var p in new[] { nameof(CountAll), nameof(CountPhoto), nameof(CountVideo), nameof(CountMusic), nameof(CountDocument), nameof(CountArchive), nameof(CountOther), nameof(HasFound), nameof(ShownCount), nameof(MarkedText) })
             OnPropertyChanged(p);
     }
@@ -85,18 +92,19 @@ public sealed partial class MainViewModel
         while (_incoming.TryDequeue(out var f))
         {
             var row = new FoundRow(f);
-            row.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(FoundRow.Marked)) OnPropertyChanged(nameof(MarkedText)); };
+            row.PropertyChanged += (_, e) => { if (!_bulkMark && e.PropertyName == nameof(FoundRow.Marked)) OnPropertyChanged(nameof(MarkedText)); };
             rows.Add(row);
         }
-        // in einem Rutsch: einzeln hinzufügen ließe die Liste bei zehntausenden Funden stocken
+        // in einem Rutsch: einzeln hinzufügen ließe die Liste bei zehntausenden Funden stocken (zählt über CollectionChanged)
         Found.AddRange(rows);
-        Counts();
     }
 
     private void ClearResults()
     {
         _incoming.Clear();
         Found.Clear();
+        _resultsDev?.Dispose();
+        _resultsDev = null;
         Current = null;
         KindFilter = "All";
         Search = "";
@@ -111,7 +119,16 @@ public sealed partial class MainViewModel
 
     public void MarkAll(bool on)
     {
-        foreach (var r in FoundView.Cast<FoundRow>()) r.Marked = on;
+        _bulkMark = true;
+        try
+        {
+            foreach (var r in FoundView.Cast<FoundRow>()) r.Marked = on;
+        }
+        finally
+        {
+            _bulkMark = false;
+        }
+        OnPropertyChanged(nameof(MarkedText));
     }
 
     // ---------- Vorschau ----------

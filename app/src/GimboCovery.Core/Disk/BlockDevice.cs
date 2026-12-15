@@ -21,7 +21,7 @@ public abstract class BlockDevice : IDisposable
     public abstract long Length { get; }
 
     /// <summary>Bisher unlesbare Bytes (mit Nullen gefüllt).</summary>
-    public long BadBytes => Interlocked.Read(ref _bad);
+    public virtual long BadBytes => Interlocked.Read(ref _bad);
     protected internal void AddBad(long n) => Interlocked.Add(ref _bad, n);
 
     /// <summary>Liest ab <paramref name="offset"/>; hinter dem Ende weniger (0 = Ende).</summary>
@@ -60,13 +60,16 @@ public sealed class FileDevice : BlockDevice
     public static bool IsDevicePath(string path) => path.StartsWith(@"\\.\", StringComparison.Ordinal);
 
     /// <summary>Öffnet nur lesend; Geräte brauchen Administratorrechte (sonst UnauthorizedAccessException).</summary>
-    public static FileDevice Open(string path)
+    public static FileDevice Open(string path) => Open(path, 1);
+
+    /// <summary><paramref name="fileAlign"/> &gt; 1 liest auch eine Datei in ganzen Sektoren wie ein Gerät (für Tests).</summary>
+    internal static FileDevice Open(string path, int fileAlign)
     {
         bool device = IsDevicePath(path);
         var h = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         try
         {
-            if (!device) return new FileDevice(h, RandomAccess.GetLength(h), 1, false) { Name = path };
+            if (!device) return new FileDevice(h, RandomAccess.GetLength(h), fileAlign, false) { Name = path };
             long len = Native.DeviceLength(h);
             int sector = Native.SectorSize(h);
             return new FileDevice(h, len, sector is 512 or 1024 or 2048 or 4096 ? sector : 512, true) { Name = path };
@@ -151,18 +154,26 @@ public sealed class FileDevice : BlockDevice
     }
 }
 
-/// <summary>Ausschnitt (Partition) eines anderen Geräts; gehört ihm nicht, schließt es also nicht.</summary>
-public sealed class SliceDevice(BlockDevice inner, long start, long length) : BlockDevice
+/// <summary>Ausschnitt (Partition) eines anderen Geräts; schließt es nur mit <paramref name="owns"/> (dann gehört es dem Ausschnitt).</summary>
+public sealed class SliceDevice(BlockDevice inner, long start, long length, bool owns = false) : BlockDevice
 {
-    public BlockDevice Inner { get; } = inner;
     public long Start { get; } = start;
     public override long Length { get; } = Math.Max(0, Math.Min(length, inner.Length - start));
+
+    /// <summary>Unlesbares zählt das Gerät darunter.</summary>
+    public override long BadBytes => inner.BadBytes;
 
     public override int ReadAt(long offset, Span<byte> dest)
     {
         if (offset < 0 || offset >= Length) return 0;
         int want = (int)Math.Min(dest.Length, Length - offset);
-        return Inner.ReadAt(Start + offset, dest[..want]);
+        return inner.ReadAt(Start + offset, dest[..want]);
+    }
+
+    public override void Dispose()
+    {
+        if (owns) inner.Dispose();
+        base.Dispose();
     }
 }
 

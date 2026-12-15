@@ -189,7 +189,7 @@ public sealed partial class MainViewModel : ObservableObject
                     Kind = SourceKind.Volume,
                     Title = $"{name} · {L.T("Partition", "Partition")} {p.Index}",
                     Detail = p.Kind,
-                    Open = () => new OwnedImageSlice(FileDevice.Open(path), p.Offset, p.Length),
+                    Open = () => new SliceDevice(FileDevice.Open(path), p.Offset, p.Length, owns: true),
                     Fs = Partitions.Detect(dev.Slice(p.Offset, p.Length)),
                     Size = p.Length,
                 });
@@ -198,19 +198,6 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Show(ex.Message, InfoBarSeverity.Error);
-        }
-    }
-
-    /// <summary>Partition einer Abbilddatei, die die Datei beim Schließen mitnimmt.</summary>
-    private sealed class OwnedImageSlice(BlockDevice file, long offset, long size) : BlockDevice
-    {
-        private readonly SliceDevice _s = new(file, offset, size);
-        public override long Length => _s.Length;
-        public override int ReadAt(long o, Span<byte> d) => _s.ReadAt(o, d);
-        public override void Dispose()
-        {
-            file.Dispose();
-            base.Dispose();
         }
     }
 
@@ -256,9 +243,10 @@ public sealed partial class MainViewModel : ObservableObject
         tick.Start();
         try
         {
+            // bleibt offen, solange die Funde da sind: Vorschau und Retten lesen später daraus (schließt ClearResults)
+            var dev = _resultsDev = await Task.Run(src.Open);
             await Task.Run(() =>
             {
-                using var dev = src.Open();
                 if (deep) Scanning.Deep(dev, ctx);
                 else Scanning.Quick(dev, src.Root, ctx);
                 if (dev.BadBytes > 0) _badBytes = dev.BadBytes;
@@ -288,6 +276,9 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     private long _badBytes;
+
+    /// <summary>Gerät der aktuellen Funde; ihre Open-Funktionen lesen daraus.</summary>
+    private BlockDevice? _resultsDev;
 
     private string BadText()
     {

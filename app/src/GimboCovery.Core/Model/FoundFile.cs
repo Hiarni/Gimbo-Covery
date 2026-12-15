@@ -45,6 +45,8 @@ public sealed class FoundFile
     public required Func<Stream> Open { get; init; }
 
     public string Extension => Path.GetExtension(Name).TrimStart('.').ToLowerInvariant();
-    public FileKind Kind => FileTypes.KindOf(Extension);
+    private FileKind? _kind;
+    /// <summary>Einmal bestimmt und gemerkt (Zähler und Filter fragen bei jedem Durchlauf).</summary>
+    public FileKind Kind => _kind ??= FileTypes.KindOf(Extension);
     public string FullPath => Folder.Length == 0 ? Name : Folder + "\\" + Name;
 }

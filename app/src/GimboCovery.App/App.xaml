@@ -23,7 +23,6 @@
 
             <local:BoolVisConverter x:Key="Vis" />
             <local:BoolVisConverter x:Key="NotVis" Invert="True" />
-            <local:NotConverter x:Key="Not" />
             <local:EqualsConverter x:Key="Eq" />
             <local:TextVisConverter x:Key="TextVis" />
 
@@ -158,29 +157,6 @@
                                     <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Ui.Accent}" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-
-            <!-- Fläche beim Hineinziehen von Ordnern und Dateien (Seite mit b:DropHint.Enabled) -->
-            <Style x:Key="DropOverlay" TargetType="ContentControl">
-                <Setter Property="IsHitTestVisible" Value="False" />
-                <Setter Property="Focusable" Value="False" />
-                <Setter Property="Visibility" Value="{Binding (b:DropHint.IsDragOver), RelativeSource={RelativeSource AncestorType=Page}, Converter={StaticResource Vis}}" />
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="ContentControl">
-                            <Border Background="{DynamicResource Ui.Overlay}" CornerRadius="10">
-                                <Grid Margin="10">
-                                    <Rectangle RadiusX="8" RadiusY="8" Stroke="{DynamicResource Ui.Accent}" StrokeDashArray="6 4" StrokeThickness="2" />
-                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <ui:SymbolIcon HorizontalAlignment="Center" FontSize="52" Foreground="{DynamicResource Ui.Accent}" Symbol="ArrowDownload24" />
-                                        <TextBlock Margin="0,12,0,4" HorizontalAlignment="Center" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Ui.OverlayText}" Text="{local:T 'Loslassen zum Laden', 'Drop to load'}" />
-                                        <TextBlock HorizontalAlignment="Center" Foreground="{DynamicResource Ui.OverlaySubtext}" Text="{local:T 'Ordner mit Unterordnern und einzelne Musikdateien', 'Folders with subfolders and single music files'}" />
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>

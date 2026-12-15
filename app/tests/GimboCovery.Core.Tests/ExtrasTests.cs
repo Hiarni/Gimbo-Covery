@@ -148,6 +148,39 @@ public class ExtrasTests
         Assert.True(ShadowScan.Skip("Temp"));
         Assert.True(ShadowScan.Skip("Code Cache"));
         Assert.True(ShadowScan.Skip("INetCache"));
+        Assert.True(ShadowScan.Skip("AppData"));
         Assert.False(ShadowScan.Skip("Dokumente"));
+    }
+
+    [Fact]
+    public void Shadow_finds_older_version_behind_a_newer_unchanged_copy()
+    {
+        var tmp = Path.Combine(Path.GetTempPath(), "gimbo-shadow-" + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            string Put(string top, string rel, string text)
+            {
+                var p = Path.Combine(tmp, top, "Users", rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(p)!);
+                File.WriteAllText(p, text);
+                File.SetLastWriteTimeUtc(p, When.ToUniversalTime());
+                return p;
+            }
+            Put("live", "Excel.xlsx", "kaputt");
+            Put("neu", "Excel.xlsx", "kaputt");                 // neueste Kopie: schon die kaputte Fassung
+            Put("alt", "Excel.xlsx", "die gute Fassung");      // ältere Kopie: die gesuchte
+            Put("alt", @"AppData\Local\x.db", "Programmdaten");
+            var found = new List<FoundFile>();
+            ShadowScan.Scan(Path.Combine(tmp, "live"),
+                [new Snapshot(Path.Combine(tmp, "neu"), When.AddDays(-1)), new Snapshot(Path.Combine(tmp, "alt"), When.AddDays(-7))],
+                new ScanContext(found.Add), "Users");
+            var f = Assert.Single(found);
+            using var r = new StreamReader(f.Open());
+            Assert.Equal("die gute Fassung", r.ReadToEnd());
+        }
+        finally
+        {
+            Directory.Delete(tmp, true);
+        }
     }
 }

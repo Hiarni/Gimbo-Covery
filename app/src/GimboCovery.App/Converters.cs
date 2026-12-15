@@ -24,13 +24,6 @@ public sealed class BoolVisConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
-public sealed class NotConverter : IValueConverter
-{
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
-}
-
 /// <summary>Für RadioButtons an einer Aufzählung: IsChecked = Wert == Parameter; beim Anklicken den Parameter zurück.</summary>
 public sealed class EqualsConverter : IValueConverter
 {

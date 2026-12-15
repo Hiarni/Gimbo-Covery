@@ -69,12 +69,12 @@ public static class ShadowScan
                 {
                     ctx.Token.ThrowIfCancellationRequested();
                     string rel = subFolder + f.Full[top.Length..];
-                    if (!seen.Add(rel)) continue;
                     var live = new FileInfo(Path.Combine(root, rel));
                     string? note = !live.Exists ? L.T("gelöscht", "deleted")
                         : live.Length != f.Size || Math.Abs((live.LastWriteTimeUtc - f.Time).TotalSeconds) > 2 ? L.T("ältere Fassung", "older version")
                         : null;
-                    if (note is null) continue;
+                    // erst nach dem Vergleich merken: gleicht die neueste Kopie dem heutigen Stand, zählt die ältere davor
+                    if (note is null || !seen.Add(rel)) continue;
                     string full = f.Full;
                     ctx.Add(new FoundFile
                     {
@@ -96,8 +96,9 @@ public static class ShadowScan
         }
     }
 
-    /// <summary>Zwischenspeicher und Temp-Ordner: viel Masse, nichts, was jemand zurückhaben will.</summary>
+    /// <summary>Programmdaten, Zwischenspeicher und Temp-Ordner: viel Masse, ändert sich ständig, nichts, was jemand zurückhaben will.</summary>
     internal static bool Skip(ReadOnlySpan<char> dir) =>
-        dir.Equals("Temp", StringComparison.OrdinalIgnoreCase) || dir.Equals("INetCache", StringComparison.OrdinalIgnoreCase)
+        dir.Equals("AppData", StringComparison.OrdinalIgnoreCase)
+        || dir.Equals("Temp", StringComparison.OrdinalIgnoreCase) || dir.Equals("INetCache", StringComparison.OrdinalIgnoreCase)
         || dir.Contains("cache", StringComparison.OrdinalIgnoreCase);
 }

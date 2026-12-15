@@ -107,6 +107,25 @@ public class CarverTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void VideoOfUnknownLengthDoesNotHideWhatFollows()
+    {
+        // abgebrochene Aufnahme: mdat mit Größe 0 („bis zum Dateiende“), dahinter ein Foto
+        var r = new Random(5);
+        var bytes = new byte[1 << 20];
+        r.NextBytes(bytes);
+        var mp4 = new List<byte>();
+        Box(mp4, "ftyp", [.. "isom"u8, 0, 0, 2, 0, .. "isommp41"u8]);
+        U32(mp4, 0);
+        mp4.AddRange("mdat"u8.ToArray());
+        mp4.CopyTo(bytes, 0);
+        var png = Png(r);
+        png.CopyTo(bytes, 512 * 600);
+        var found = Scan(new MemoryDevice(bytes));
+        Assert.Equal(["mp4", "png"], found.Select(f => f.Extension));
+        Assert.Equal(png.Length, found[1].Size);
+    }
+
+    [Fact]
     public void EmbeddedPreviewIsNotASecondFind()
     {
         var (dev, files) = Build();
