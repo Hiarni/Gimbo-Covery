@@ -104,6 +104,37 @@ public class CoreTests
     }
 
     [Fact]
+    public void Recoverer_WritesUnderPartNameUntilComplete()
+    {
+        var target = Path.Combine(Path.GetTempPath(), "gimbo-test-" + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            var seen = new List<string>();
+            var f = new FoundFile { Name = "video.mp4", Size = 3 << 20, Origin = Origin.Deleted, Open = () => new Watch(3 << 20, () => seen.AddRange(Directory.GetFiles(target, "*", SearchOption.AllDirectories).Select(Path.GetFileName)!)) };
+            var r = Recoverer.Save([f], target);
+            Assert.Equal(1, r.Saved);
+            // während des Kopierens nur die .part-Datei, danach nur der richtige Name
+            Assert.All(seen, n => Assert.Equal("video.mp4.part", n));
+            Assert.NotEmpty(seen);
+            Assert.Equal(["video.mp4"], Directory.GetFiles(target, "*", SearchOption.AllDirectories).Select(Path.GetFileName));
+        }
+        finally
+        {
+            Directory.Delete(target, true);
+        }
+    }
+
+    /// <summary>Datenstrom, der vor jedem Lesen nachsieht, was im Ziel liegt.</summary>
+    private sealed class Watch(int size, Action look) : MemoryStream(new byte[size])
+    {
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            look();
+            return base.Read(buffer, offset, count);
+        }
+    }
+
+    [Fact]
     public void Recoverer_SavesWithoutOverwriting()
     {
         var target = Path.Combine(Path.GetTempPath(), "gimbo-test-" + Guid.NewGuid().ToString("N")[..8]);

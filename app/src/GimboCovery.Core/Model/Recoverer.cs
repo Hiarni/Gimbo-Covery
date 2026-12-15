@@ -18,15 +18,17 @@ public static class Recoverer
             ct.ThrowIfCancellationRequested();
             var f = files[i];
             progress?.Report((i, files.Count, f.Name));
-            string path = "";
+            string part = "";
             try
             {
-                path = TargetPath(target, f);
+                var path = TargetPath(target, f);
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 path = Unique(path);
+                // erst unter .part schreiben: bricht das Programm mittendrin ab (Beenden, Absturz), sieht nichts Halbes wie gerettet aus
+                part = path + ".part";
                 long written = 0;
                 using (var src = f.Open())
-                using (var dst = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16))
+                using (var dst = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
                 {
                     int n;
                     while ((n = src.Read(buf, 0, buf.Length)) > 0)
@@ -39,18 +41,20 @@ public static class Recoverer
                 // zu kurz (Handy abgesteckt, Datei inzwischen weg): nicht als gerettet zählen
                 if (f.Size > 0 && written != f.Size)
                     throw new IOException(L.T($"Unvollständig ({Fmt.Bytes(written)} von {Fmt.Bytes(f.Size)}).", $"Incomplete ({Fmt.Bytes(written)} of {Fmt.Bytes(f.Size)})."));
+                if (f.Modified is { } m && m.Year > 1980 && m < DateTime.Now.AddDays(2)) File.SetLastWriteTime(part, m);
+                File.Move(part, path);
+                part = "";
                 bytes += written;
-                if (f.Modified is { } m && m.Year > 1980 && m < DateTime.Now.AddDays(2)) File.SetLastWriteTime(path, m);
                 saved++;
             }
             catch (OperationCanceledException)
             {
-                TryDelete(path);
+                TryDelete(part);
                 throw;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException or ArgumentException)
             {
-                TryDelete(path);
+                TryDelete(part);
                 failed++;
                 if (errors.Count < 50) errors.Add($"{f.FullPath}: {ex.Message}");
             }
