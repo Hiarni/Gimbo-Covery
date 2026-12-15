@@ -23,7 +23,7 @@ public sealed class DemoData
         Src(SourceKind.Volume, L.T("Lokaler Datenträger (C:)", "Local disk (C:)"), L.T("Windows-Laufwerk", "Windows drive"), FsType.Ntfs, 1999.8, @"C:\", true);
         Src(SourceKind.Disk, "WDC WD20EZRZ-00Z5HB0", "SATA · HDD", FsType.Unknown, 2000.4);
         Src(SourceKind.Volume, L.T("Fotos (D:)", "Photos (D:)"), "", FsType.Ntfs, 2000.4, @"D:\");
-        Src(SourceKind.Volume, L.T("Partition ohne Buchstaben", "Partition without letter"), L.T("Daten", "Data"), FsType.Unknown, 120.0);
+        Src(SourceKind.Volume, L.T("Partition ohne Buchstaben", "Partition without letter"), "", FsType.Unknown, 120.0);
 
         vm.ResultsTitle = L.T("Schnellsuche · USB-Stick (E:)", "Quick scan · USB stick (E:)");
         var when = new DateTime(2026, 11, 28, 14, 12, 0);

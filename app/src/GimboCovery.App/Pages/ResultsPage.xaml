@@ -117,7 +117,7 @@
                                     </DataTemplate>
                                 </ui:GridViewColumn.CellTemplate>
                             </ui:GridViewColumn>
-                            <ui:GridViewColumn Width="160" Header="{l:T 'Ordner', 'Folder'}">
+                            <ui:GridViewColumn Width="150" Header="{l:T 'Ordner', 'Folder'}">
                                 <ui:GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Folder}" />
@@ -138,7 +138,7 @@
                                     </DataTemplate>
                                 </ui:GridViewColumn.CellTemplate>
                             </ui:GridViewColumn>
-                            <ui:GridViewColumn Width="140" Header="{l:T 'Zustand', 'Condition'}">
+                            <ui:GridViewColumn Width="162" Header="{l:T 'Zustand', 'Condition'}">
                                 <ui:GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal">

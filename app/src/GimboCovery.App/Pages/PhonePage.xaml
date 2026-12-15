@@ -22,7 +22,7 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'SCHRITT 1', 'STEP 1'}" />
                         <TextBlock FontSize="16" FontWeight="SemiBold" Text="{l:T 'Android-Werkzeuge laden', 'Download the Android tools'}" />
-                        <TextBlock Margin="0,4,0,0" Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{l:T 'adb von Google (etwa 7 MB), damit der PC mit dem Handy sprechen kann. Einmalig, kommt nach %LOCALAPPDATA%\GimboCovery.', 'adb from Google (about 7 MB), so the PC can talk to the phone. Once only, goes to %LOCALAPPDATA%\GimboCovery.'}" />
+                        <TextBlock Margin="0,4,0,0" Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{l:T 'adb von Google (etwa 7 MB), damit der PC mit dem Handy sprechen kann. Einmalig, kommt nach %LOCALAPPDATA%\\GimboCovery.', 'adb from Google (about 7 MB), so the PC can talk to the phone. Once only, goes to %LOCALAPPDATA%\\GimboCovery.'}" />
                     </StackPanel>
                 </DockPanel>
             </Border>

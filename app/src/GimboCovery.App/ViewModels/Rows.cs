@@ -39,7 +39,7 @@ public sealed partial class SourceRow : ObservableObject
     };
 
     public string SizeText => Fmt.Bytes(Size);
-    public string FsText => Kind == SourceKind.Disk ? "" : Partitions.Text(Fs);
+    public string FsText => Kind == SourceKind.Disk ? "" : Fs == FsType.Unknown ? L.T("Dateisystem unbekannt", "Unknown file system") : Partitions.Text(Fs);
 }
 
 /// <summary>Ein Fund in der Ergebnisliste.</summary>

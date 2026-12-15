@@ -4,8 +4,8 @@
 ; Ergebnis: setup-out\Gimbo-Covery-Setup.exe (der Workflow benennt sie mit Version um).
 ; Die AppId ist fest (für Updates und ein späteres winget-Manifest).
 ;
-; Installiert für den angemeldeten Benutzer nach "%LOCALAPPDATA%\Programs\Gimbo Covery", ohne Administratorrechte:
-; Gimbo tauscht beim Update aus dem Programm seine EXE selbst aus, das ginge unter "Programme" nicht.
+; Installiert nach "Programme" mit Administratorrechten: Gimbo Covery liest Laufwerke direkt und läuft
+; ohnehin immer als Administrator, darum kann es beim Update seine EXE auch dort selbst austauschen.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -24,7 +24,7 @@
 #endif
 
 [Setup]
-AppId={{6C6D0022-A522-4F8C-B35D-AD8BD45243D4}
+AppId={{75A89F7C-1CC6-4609-8A55-E4E414F1069E}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
@@ -39,7 +39,7 @@ VersionInfoProductTextVersion={#AppVersion}
 VersionInfoProductName={#AppName}
 VersionInfoDescription={#AppName} Setup
 VersionInfoCompany=Hiarni
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
 DefaultDirName={autopf}\{#AppName}
 DisableProgramGroupPage=yes
 DisableDirPage=auto
@@ -73,8 +73,6 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{#SourceDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\FFmpeg-GPL-3.0.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
@@ -82,10 +80,6 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
-
-[Registry]
-; legt nichts an (ValueType none), entfernt aber beim Deinstallieren den Autostart-Eintrag „Mit Windows starten“
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Gimbo Covery"; Flags: uninsdeletevalue
 
 [UninstallDelete]
 ; Reste eines Updates aus dem Programm heraus (AppUpdate.cs: .exe.old/.exe.new, Download im Programmordner)

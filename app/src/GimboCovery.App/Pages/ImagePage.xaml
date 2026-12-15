@@ -26,7 +26,7 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
                     <TextBlock Margin="0,10,0,0" Style="{StaticResource Muted}" TextWrapping="Wrap"
-                               Text="{l:T 'Am besten den ganzen Datenträger wählen (die Zeile ohne Einrückung): dann sind auch verlorene Partitionen im Abbild. Das Ziel muss auf einem anderen Laufwerk liegen und so viel Platz haben, wie der Datenträger groß ist.', 'Best choose the whole disk (the row without indentation): then lost partitions are in the image too. The target must be on another drive and have as much space as the disk is large.'}" />
+                               Text="{l:T 'Am besten den ganzen Datenträger wählen (nicht nur eine Partition): dann sind auch verlorene Partitionen im Abbild. Das Ziel muss auf einem anderen Laufwerk liegen und so viel Platz haben, wie der Datenträger groß ist.', 'Best choose the whole disk (not just one partition): then lost partitions are in the image too. The target must be on another drive and have as much space as the disk is large.'}" />
                     <ui:Button Margin="0,14,0,0" Appearance="Primary" Command="{Binding CreateImageCommand}" Content="{l:T 'Abbild anlegen …', 'Create image …'}" Icon="{ui:SymbolIcon Copy24}" IsEnabled="{Binding HasSource}" />
                     <TextBlock Margin="0,10,0,0" Text="{Binding ImageResult}" TextWrapping="Wrap" Visibility="{Binding ImageResult, Converter={StaticResource TextVis}}" />
                 </StackPanel>
