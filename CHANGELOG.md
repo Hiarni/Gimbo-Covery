@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.1.0
+
+- Updates sind jetzt signiert: Gimbo Covery installiert ein Update nur, wenn seine Prüfsumme mit dem Gimbo-Schlüssel unterschrieben ist. Ein übernommenes GitHub-Konto allein kann so kein falsches Update mehr verteilen
+
 ## 1.0.0
 
 - Erste Version: gelöschte Dateien von Festplatten, USB-Sticks und Speicherkarten zurückholen

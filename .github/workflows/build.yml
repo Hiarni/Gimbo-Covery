@@ -196,6 +196,13 @@ jobs:
             exit 1
           }
           $url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/blob/main"
+          $zip = "Gimbo-Covery-$env:VERSION.zip"
+          Copy-Item 'Gimbo-Covery.zip' $zip
+          $setup = "Gimbo-Covery-Setup-$env:VERSION.exe"
+          Copy-Item 'setup-out/Gimbo-Covery-Setup.exe' $setup
+          # Prüfsummen in die Notizen: das Signier-Werkzeug vergleicht sie mit den Dateien, bevor es signiert
+          $hs = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          $hz = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
           $notes = @(
             '### <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> Deutsch', ''
             $de
@@ -208,22 +215,23 @@ jobs:
             Get-Fixes $enfix
             "**Setup** (recommended): run ``Gimbo-Covery-Setup-$env:VERSION.exe``, installs to Program Files, with a Start menu entry and uninstaller. **Portable**: unzip ``Gimbo-Covery-$env:VERSION.zip`` and run ``Gimbo Covery.exe``. Gimbo Covery needs administrator rights because it reads drives directly.", ''
             '---', ''
+            '| Datei / File | SHA-256 |', '|---|---|'
+            "| ``$setup`` | ``$hs`` |"
+            "| ``$zip`` | ``$hz`` |", ''
             "<img src='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg' width='18' alt='DE'> [Einrichtung]($url/README.md) · [Alle Änderungen]($url/CHANGELOG.md) &nbsp;·&nbsp; <img src='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg' width='18' alt='GB'> [Setup]($url/README.en.md) · [Changelog]($url/CHANGELOG.en.md)"
           ) -join "`n"
           [IO.File]::WriteAllText((Join-Path $PWD 'notes.md'), $notes, [Text.UTF8Encoding]::new($false))
-          $zip = "Gimbo-Covery-$env:VERSION.zip"
-          Copy-Item 'Gimbo-Covery.zip' $zip
-          $setup = "Gimbo-Covery-Setup-$env:VERSION.exe"
-          Copy-Item 'setup-out/Gimbo-Covery-Setup.exe' $setup
-          # Gibt es das Release schon (z. B. erneuter Lauf), nur die Datei ersetzen; Text und Tag bleiben unverändert.
+          # Das Release entsteht als Entwurf: veröffentlicht wird es erst, wenn die Prüfsummen am PC des Entwicklers
+          # signiert sind (GitHub-Tools\release-signing). Ohne Signatur nimmt die App das Update nicht an.
+          # Gibt es das Release schon (erneuter Lauf), Dateien ersetzen, Notizen erneuern und zurück auf Entwurf; der Tag bleibt.
           $PSNativeCommandUseErrorActionPreference = $false
           gh release view "$env:VERSION" --json tagName 2>&1 | Out-Null
           if ($LASTEXITCODE -eq 0) {
-            "Release $env:VERSION gibt es schon: ersetze $setup und $zip"
             gh release upload "$env:VERSION" $setup $zip --clobber
+            if ($LASTEXITCODE -eq 0) { gh release edit "$env:VERSION" --notes-file notes.md --draft=true }
           } else {
             $extra = @()
             if ($env:PRERELEASE -eq 'true') { $extra += '--prerelease' }
-            gh release create "$env:VERSION" $setup $zip --target "${{ github.sha }}" --title "Gimbo Covery $env:VERSION" --notes-file notes.md @extra
+            gh release create "$env:VERSION" $setup $zip --draft --target "${{ github.sha }}" --title "Gimbo Covery $env:VERSION" --notes-file notes.md @extra
           }
           if ($LASTEXITCODE -ne 0) { throw "gh release scheiterte (Exit-Code $LASTEXITCODE)" }

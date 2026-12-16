@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.1.0
+
+- Updates are now signed: Gimbo Covery installs an update only if its checksum is signed with the Gimbo key. A taken-over GitHub account alone can no longer push a fake update
+
 ## 1.0.0
 
 - First version: brings back deleted files from hard disks, USB sticks and memory cards

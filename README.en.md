@@ -26,6 +26,7 @@ NTFS, FAT32 and exFAT with names · deep scan for almost 50 file types · recycl
 4. Under **Found** mark files and click **Recover …**: always onto a *different* drive.
 
 > If Windows shows a SmartScreen warning: *More info* → *Run anyway*. The administrator prompt is needed because Gimbo Covery reads drives directly.
+> The SHA-256 checksums of both files are listed in the release notes. Since 1.1.0 they are also signed with the Gimbo key; Gimbo Covery installs only updates with a valid signature.
 
 ## Features
 
@@ -38,7 +39,7 @@ NTFS, FAT32 and exFAT with names · deep scan for almost 50 file types · recycl
 | **Recover** | Copies the marked files into a target folder, sorted by origin (deleted, recycle bin, shadow copy, deep scan by kind, phone) with their old subfolders. Refuses to recover onto the scanned drive and never overwrites anything |
 | **Phone** | Android via USB cable or wireless debugging (Android 11 and later). Finds the Android recycle bin (`.trashed` files, 30 days), vendor recycle bins, thumbnails of deleted photos and WhatsApp and Telegram media, on the phone and on the memory card. Gimbo downloads the required Android tools (adb, about 7 MB) from Google at the push of a button |
 | **Image** | Copies a dying drive sector by sector into a file. Unreadable spots are skipped and counted. Gimbo then scans the image instead of the drive, which is read only once that way. Existing images (`.img`, `.dd`, `.raw`, fixed `.vhd`) can be opened too |
-| **Updates** | Checks GitHub for a new version at start and every 6 hours: only on request, with a notice, or automatically when no scan is running |
+| **Updates** | Checks GitHub for a new version at start and every 6 hours: only on request, with a notice, or automatically when no scan is running. Installs only after verifying the SHA-256 checksum and its signature with the Gimbo key |
 
 ## What works, what doesn't
 

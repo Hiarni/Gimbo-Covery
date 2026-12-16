@@ -147,7 +147,7 @@ public sealed partial class MainViewModel
     public void InstallIfAutomatic()
     {
         // nicht, solange ein Dialog offen ist oder Funde da sind: der Neustart verwürfe, was dort wartet
-        if (Settings.Updates == UpdateMode.Automatic && UpdateReady && Jobs.Count == 0 && Found.Count == 0 && !_installing
+        if (Settings.Updates == UpdateMode.Automatic && UpdateReady && _release?.Signed == true && Jobs.Count == 0 && Found.Count == 0 && !_installing
             && System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().All(w => w == System.Windows.Application.Current.MainWindow || !w.IsVisible))
             _ = InstallUpdate();
     }
