@@ -39,7 +39,7 @@ NTFS, FAT32 und exFAT mit Namen · Tiefensuche für fast 50 Dateitypen · Papier
 | **Retten** | Kopiert die markierten Funde in einen Zielordner, sortiert nach Herkunft (Gelöscht, Papierkorb, Schattenkopie, Tiefensuche nach Art, Handy) mit den alten Unterordnern. Weigert sich, auf das durchsuchte Laufwerk zu retten, und überschreibt nie etwas |
 | **Handy** | Android über USB-Kabel oder WLAN-Debugging (ab Android 11). Findet den Android-Papierkorb (`.trashed`-Dateien, 30 Tage), Papierkörbe der Hersteller, Vorschaubilder gelöschter Fotos und Medien von WhatsApp und Telegram, im Handy und auf der Speicherkarte. Die nötigen Android-Werkzeuge (adb, etwa 7 MB) lädt Gimbo auf Knopfdruck von Google |
 | **Abbild** | Kopiert ein sterbendes Laufwerk Sektor für Sektor in eine Datei. Unlesbare Stellen werden übersprungen und gezählt. Danach sucht Gimbo im Abbild statt auf dem Laufwerk, das so nur einmal gelesen wird. Auch fertige Abbilder (`.img`, `.dd`, `.raw`, feste `.vhd`) lassen sich öffnen |
-| **Updates** | Sucht beim Start und alle 6 Stunden auf GitHub nach einer neuen Version: nur per Knopf, mit Hinweis oder automatisch, sobald keine Suche läuft. Installiert nur nach Prüfung der SHA-256-Prüfsumme und ihrer Signatur mit dem Gimbo-Schlüssel |
+| **Updates** | Sucht beim Start und alle 6 Stunden auf GitHub nach einer neuen Version: nur per Knopf, mit Hinweis oder automatisch, sobald keine Suche läuft. Installiert nur nach Prüfung der SHA-256-Prüfsumme und ihrer Signatur mit dem Gimbo-Schlüssel. Zeigt, was neu ist; der Changelog aller Versionen ist eingebaut |
 
 ## Was geht, was nicht
 

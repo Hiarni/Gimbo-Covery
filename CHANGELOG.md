@@ -12,6 +12,11 @@
 
 </div>
 
+## 1.2.0
+
+- Changelog im Programm: unter Einstellungen → Allgemein jede Version zum Aufklappen, auch ohne Internet
+- Findet Gimbo Covery ein Update, steht darunter, was neu ist
+
 ## 1.1.0
 
 - Updates sind jetzt signiert: Gimbo Covery installiert ein Update nur, wenn seine Prüfsumme mit dem Gimbo-Schlüssel unterschrieben ist. Ein übernommenes GitHub-Konto allein kann so kein falsches Update mehr verteilen

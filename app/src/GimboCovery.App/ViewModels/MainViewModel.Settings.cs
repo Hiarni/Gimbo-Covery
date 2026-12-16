@@ -132,7 +132,13 @@ public sealed partial class MainViewModel
     private AppRelease? _release;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UpdateNewsTitle), nameof(UpdateNews), nameof(HasUpdateNews))]
     private bool _updateReady;
+
+    /// <summary>Neuerungen des gefundenen Updates (aus seinen Release-Notizen), wie in Gimbo Wall.</summary>
+    public string UpdateNewsTitle => L.T("Das ist neu", "Release highlights") + " · v" + _release?.VersionText;
+    public string UpdateNews => string.Join("\n", (_release?.News ?? []).Select(n => "✓  " + n));
+    public bool HasUpdateNews => UpdateReady && _release?.News is { Length: > 0 };
 
     /// <summary>Im Hintergrund, beim Start und stündlich: alle 6 Stunden suchen, je nach Einstellung.</summary>
     public async Task CheckUpdateAutoAsync()
@@ -167,7 +173,7 @@ public sealed partial class MainViewModel
             _release = r is not null && r.Version > AppUpdate.Norm(App.Version) ? r : null;
             UpdateReady = _release is not null;
             UpdateText = _release is null ? L.T("Aktuell.", "Up to date.") : L.T($"Version {_release.VersionText} ist da.", $"Version {_release.VersionText} is available.");
-            if (_release is not null && Settings.Updates != UpdateMode.Automatic) Show(UpdateText + L.T(" Einstellungen → Daten und Info → Aktualisieren.", " Settings → Data and info → Update."));
+            if (_release is not null && Settings.Updates != UpdateMode.Automatic) Show(UpdateText + L.T(" Einstellungen → Allgemein → Aktualisieren.", " Settings → General → Update."));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException)
         {

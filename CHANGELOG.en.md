@@ -12,6 +12,11 @@
 
 </div>
 
+## 1.2.0
+
+- Changelog built in: every version to unfold under Settings → General, even offline
+- When Gimbo Covery finds an update, it shows what is new
+
 ## 1.1.0
 
 - Updates are now signed: Gimbo Covery installs an update only if its checksum is signed with the Gimbo key. A taken-over GitHub account alone can no longer push a fake update

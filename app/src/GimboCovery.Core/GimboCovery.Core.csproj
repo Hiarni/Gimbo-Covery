@@ -13,6 +13,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- eingebauter Changelog (Util/Changelog.cs); beim englischen WithCulture="false", sonst landet er wegen „.en.“ in einer Satelliten-DLL -->
+    <EmbeddedResource Include="..\..\..\CHANGELOG.md" LogicalName="Changelog.de.md" />
+    <EmbeddedResource Include="..\..\..\CHANGELOG.en.md" LogicalName="Changelog.en.md" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="System.Net.Http" />
   </ItemGroup>
 

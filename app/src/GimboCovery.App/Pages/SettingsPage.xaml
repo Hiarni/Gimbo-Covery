@@ -14,6 +14,29 @@
             <Setter Property="DisplayMemberPath" Value="Label" />
             <Setter Property="SelectedValuePath" Value="Value" />
         </Style>
+        <!-- Kopfzeilen des Changelogs zum Auf- und Zuklappen (wie Gimbo Wall) -->
+        <Style x:Key="ChangelogHeaderButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Padding="6,5" Background="Transparent" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Page.Resources>
     <Grid Margin="24,16,24,12">
         <Grid.RowDefinitions>
@@ -58,6 +81,18 @@
                                 </StackPanel>
                             </c:SettingCard>
                         </c:SettingGroup>
+                        <!-- Neuerungen des Updates in einer Akzent-Karte (wie Gimbo Wall) -->
+                        <Border Margin="0,8,0,0" Padding="16,12" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Visibility="{Binding HasUpdateNews, Converter={StaticResource Vis}}">
+                            <StackPanel>
+                                <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Text="{Binding UpdateNewsTitle}" TextWrapping="Wrap" />
+                                <TextBlock Margin="0,4,0,0" FontSize="12.5" LineHeight="20" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding UpdateNews}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Änderungen', 'Changelog'}" />
+                        <Border Padding="12,8" Style="{StaticResource Card}">
+                            <!-- füllt BuildChangelog aus dem eingebauten Changelog -->
+                            <StackPanel x:Name="ChangelogPanel" />
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

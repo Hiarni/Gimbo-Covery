@@ -8,7 +8,8 @@ using System.Text.RegularExpressions;
 namespace GimboCovery.Core.Util;
 
 /// <param name="Signed">Die Prüfsumme ist mit dem Gimbo-Schlüssel signiert; nur dann wird installiert.</param>
-public sealed record AppRelease(Version Version, Uri ZipUrl, string? Sha256 = null, bool Signed = false)
+/// <param name="News">Hauptpunkte aus den Release-Notizen in der eingestellten Sprache.</param>
+public sealed record AppRelease(Version Version, Uri ZipUrl, string? Sha256 = null, bool Signed = false, string[]? News = null)
 {
     public string VersionText => Version.ToString(3);
 }
@@ -73,7 +74,7 @@ public static partial class AppUpdate
             var sha = digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..].ToLowerInvariant() : null;
             // die Signatur zählt nur für ein Paket genau dieser Version (ein altes, signiertes Paket gilt nicht als neues)
             bool signed = sha is not null && name.Contains("-" + tag, StringComparison.OrdinalIgnoreCase) && IsSigned(notes, name, sha, publicKey);
-            return new AppRelease(version, uri, sha, signed);
+            return new AppRelease(version, uri, sha, signed, Changelog.News(notes, L.German));
         }
         return null;
     }

@@ -39,7 +39,7 @@ NTFS, FAT32 and exFAT with names · deep scan for almost 50 file types · recycl
 | **Recover** | Copies the marked files into a target folder, sorted by origin (deleted, recycle bin, shadow copy, deep scan by kind, phone) with their old subfolders. Refuses to recover onto the scanned drive and never overwrites anything |
 | **Phone** | Android via USB cable or wireless debugging (Android 11 and later). Finds the Android recycle bin (`.trashed` files, 30 days), vendor recycle bins, thumbnails of deleted photos and WhatsApp and Telegram media, on the phone and on the memory card. Gimbo downloads the required Android tools (adb, about 7 MB) from Google at the push of a button |
 | **Image** | Copies a dying drive sector by sector into a file. Unreadable spots are skipped and counted. Gimbo then scans the image instead of the drive, which is read only once that way. Existing images (`.img`, `.dd`, `.raw`, fixed `.vhd`) can be opened too |
-| **Updates** | Checks GitHub for a new version at start and every 6 hours: only on request, with a notice, or automatically when no scan is running. Installs only after verifying the SHA-256 checksum and its signature with the Gimbo key |
+| **Updates** | Checks GitHub for a new version at start and every 6 hours: only on request, with a notice, or automatically when no scan is running. Installs only after verifying the SHA-256 checksum and its signature with the Gimbo key. Shows what is new; the changelog of every version is built in |
 
 ## What works, what doesn't
 
