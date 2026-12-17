@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.2.1
+
+- New icon: the lifebuoy without the small G, as on the Gimbo website
+
 ## 1.2.0
 
 - Changelog built in: every version to unfold under Settings → General, even offline

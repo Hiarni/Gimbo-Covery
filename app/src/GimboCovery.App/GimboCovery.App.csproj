@@ -10,8 +10,8 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>GimboCovery</AssemblyName>
     <RootNamespace>GimboCovery.App</RootNamespace>
-    <Version>1.2.0</Version>
-    <InformationalVersion>1.2.0</InformationalVersion>
+    <Version>1.2.1</Version>
+    <InformationalVersion>1.2.1</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Gimbo Covery</Product>
     <AssemblyTitle>Gimbo Covery</AssemblyTitle>

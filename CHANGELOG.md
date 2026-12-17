@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.2.1
+
+- Neues Symbol: der Rettungsring ohne das kleine G, wie auf der Gimbo-Website
+
 ## 1.2.0
 
 - Changelog im Programm: unter Einstellungen → Allgemein jede Version zum Aufklappen, auch ohne Internet
