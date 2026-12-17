@@ -39,7 +39,8 @@ NTFS, FAT32 and exFAT with names · deep scan for almost 50 file types · recycl
 | **Recover** | Copies the marked files into a target folder, sorted by origin (deleted, recycle bin, shadow copy, deep scan by kind, phone) with their old subfolders. Refuses to recover onto the scanned drive and never overwrites anything |
 | **Phone** | Android via USB cable or wireless debugging (Android 11 and later). Finds the Android recycle bin (`.trashed` files, 30 days), vendor recycle bins, thumbnails of deleted photos and WhatsApp and Telegram media, on the phone and on the memory card. Gimbo downloads the required Android tools (adb, about 7 MB) from Google at the push of a button |
 | **Image** | Copies a dying drive sector by sector into a file. Unreadable spots are skipped and counted. Gimbo then scans the image instead of the drive, which is read only once that way. Existing images (`.img`, `.dd`, `.raw`, fixed `.vhd`) can be opened too |
-| **Updates** | Checks GitHub for a new version at start and every 6 hours: only on request, with a notice, or automatically when no scan is running. Installs only after verifying the SHA-256 checksum and its signature with the Gimbo key. Shows what is new; the changelog of every version is built in |
+| **Updates** | Checks GitHub for a new version at start and every 6 hours: only on request, with a notice, or automatically when no scan is running and no finds are open (they would be lost on restart). Installs only after verifying the SHA-256 checksum and its signature with the Gimbo key. Shows what an update brings, and has the changelog of every version built in, readable offline |
+| **Settings** | German or English, light or dark theme, both also like Windows. Hide empty finds. All settings can be backed up to a file and restored on another PC |
 
 ## What works, what doesn't
 
@@ -55,6 +56,7 @@ To be honest, so nobody gets false hopes:
 - **Read only:** Gimbo Covery opens drives for reading only and never writes to the scanned drive.
 - **Target elsewhere:** It refuses to recover or image onto the same drive.
 - **Nothing gets overwritten:** Files with the same name get “ (2)” appended.
+- **No half files:** Each file is written as `.part` first and only gets its name once it is complete and as large as expected. If something breaks off (phone unplugged, crash, power cut), nothing half-done looks recovered.
 - **Bad sectors** don't crash the scan: they are skipped and counted.
 - **No account, no telemetry.**
 
@@ -70,7 +72,7 @@ To be honest, so nobody gets false hopes:
 <td width="50%"><img src="docs/screenshots/en/abbild.png" alt="Image"><br><sub><b>Save a drive as an image</b></sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/en/einstellungen.png" alt="Settings"><br><sub><b>Settings</b></sub></td>
+<td><img src="docs/screenshots/en/einstellungen.png" alt="Settings"><br><sub><b>Settings with built-in changelog</b></sub></td>
 <td><img src="docs/screenshots/en/laufwerke-hell.png" alt="Light theme"><br><sub><b>Light theme</b></sub></td>
 </tr>
 </table>

@@ -39,7 +39,8 @@ NTFS, FAT32 und exFAT mit Namen · Tiefensuche für fast 50 Dateitypen · Papier
 | **Retten** | Kopiert die markierten Funde in einen Zielordner, sortiert nach Herkunft (Gelöscht, Papierkorb, Schattenkopie, Tiefensuche nach Art, Handy) mit den alten Unterordnern. Weigert sich, auf das durchsuchte Laufwerk zu retten, und überschreibt nie etwas |
 | **Handy** | Android über USB-Kabel oder WLAN-Debugging (ab Android 11). Findet den Android-Papierkorb (`.trashed`-Dateien, 30 Tage), Papierkörbe der Hersteller, Vorschaubilder gelöschter Fotos und Medien von WhatsApp und Telegram, im Handy und auf der Speicherkarte. Die nötigen Android-Werkzeuge (adb, etwa 7 MB) lädt Gimbo auf Knopfdruck von Google |
 | **Abbild** | Kopiert ein sterbendes Laufwerk Sektor für Sektor in eine Datei. Unlesbare Stellen werden übersprungen und gezählt. Danach sucht Gimbo im Abbild statt auf dem Laufwerk, das so nur einmal gelesen wird. Auch fertige Abbilder (`.img`, `.dd`, `.raw`, feste `.vhd`) lassen sich öffnen |
-| **Updates** | Sucht beim Start und alle 6 Stunden auf GitHub nach einer neuen Version: nur per Knopf, mit Hinweis oder automatisch, sobald keine Suche läuft. Installiert nur nach Prüfung der SHA-256-Prüfsumme und ihrer Signatur mit dem Gimbo-Schlüssel. Zeigt, was neu ist; der Changelog aller Versionen ist eingebaut |
+| **Updates** | Sucht beim Start und alle 6 Stunden auf GitHub nach einer neuen Version: nur per Knopf, mit Hinweis oder automatisch, sobald keine Suche läuft und keine Funde offen sind (die gingen beim Neustart verloren). Installiert nur nach Prüfung der SHA-256-Prüfsumme und ihrer Signatur mit dem Gimbo-Schlüssel. Zeigt, was ein Update Neues bringt, und hat den Changelog aller Versionen eingebaut, auch ohne Internet lesbar |
+| **Einstellungen** | Deutsch oder Englisch, helles oder dunkles Design, beides auch wie Windows. Leere Funde ausblenden. Alle Einstellungen lassen sich in eine Datei sichern und auf einem anderen PC wiederherstellen |
 
 ## Was geht, was nicht
 
@@ -55,6 +56,7 @@ Ehrlich gesagt, damit niemand falsche Hoffnungen hat:
 - **Nur lesen:** Gimbo Covery öffnet Laufwerke ausschließlich zum Lesen und schreibt nie auf das durchsuchte Laufwerk.
 - **Ziel woanders:** Retten und Abbilder auf dasselbe Laufwerk lehnt es ab.
 - **Nichts wird überschrieben:** Gleichnamige Dateien bekommen „ (2)“ angehängt.
+- **Keine halben Dateien:** Jede Datei entsteht erst unter `.part` und bekommt ihren Namen, wenn sie vollständig und so groß wie erwartet ist. Bricht etwas ab (Handy abgesteckt, Absturz, Strom weg), sieht nichts Halbes wie gerettet aus.
 - **Defekte Sektoren** bringen die Suche nicht zum Absturz: sie werden übersprungen und gezählt.
 - **Kein Konto, keine Telemetrie.**
 
@@ -70,7 +72,7 @@ Ehrlich gesagt, damit niemand falsche Hoffnungen hat:
 <td width="50%"><img src="docs/screenshots/abbild.png" alt="Abbild"><br><sub><b>Laufwerk als Abbild sichern</b></sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/einstellungen.png" alt="Einstellungen"><br><sub><b>Einstellungen</b></sub></td>
+<td><img src="docs/screenshots/einstellungen.png" alt="Einstellungen"><br><sub><b>Einstellungen mit eingebautem Changelog</b></sub></td>
 <td><img src="docs/screenshots/laufwerke-hell.png" alt="Helles Design"><br><sub><b>Helles Design</b></sub></td>
 </tr>
 </table>
