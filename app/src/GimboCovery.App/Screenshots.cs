@@ -65,7 +65,12 @@ public static class Screenshots
         Application.Current.Shutdown();
     }
 
-    private static Task Settle() => Task.Delay(600);
+    // feste Zeit für Animationen, dann warten, bis WPF alles aufgebaut und gezeichnet hat (die Funde-Seite braucht beim ersten Öffnen länger)
+    private static async Task Settle()
+    {
+        await Task.Delay(600);
+        await Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+    }
 
     private static async Task Save(Window window, string folder, string name)
     {
