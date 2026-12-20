@@ -48,7 +48,7 @@
 - Liest Laufwerke nur und rettet nie auf das durchsuchte Laufwerk.
 - Überschreibt nichts und hinterlässt keine halben Dateien.
 - Defekte Sektoren werden übersprungen statt die Suche abzubrechen.
-- Kein Konto, keine Telemetrie.
+- Kein Konto, keine Telemetrie. Verbindet sich nur mit GitHub (Updates) und auf Knopfdruck mit Google (adb laden).
 
 ## Screenshots
 

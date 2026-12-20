@@ -48,7 +48,7 @@
 - Reads drives only and never recovers onto the scanned drive.
 - Overwrites nothing and leaves no half files.
 - Bad sectors are skipped instead of stopping the scan.
-- No account, no telemetry.
+- No account, no telemetry. Connects only to GitHub (updates) and, on request, to Google (adb download).
 
 ## Screenshots
 
