@@ -6,7 +6,7 @@ using GimboCovery.Core.Util;
 
 namespace GimboCovery.Core.Fs.Ntfs;
 
-/// <summary>Findet gelöschte Dateien auf NTFS: Datensätze der $MFT, deren In-Use-Flag aus ist, mit Namen, Ordner und Lage.</summary>
+/// <summary>Gelöschte Dateien auf NTFS: $MFT-Datensätze mit gelöschtem In-Use-Flag.</summary>
 public static class NtfsScanner
 {
     private const uint AttrStandardInfo = 0x10, AttrAttributeList = 0x20, AttrFileName = 0x30, AttrData = 0x80, AttrEnd = 0xFFFFFFFF;
@@ -61,7 +61,6 @@ public static class NtfsScanner
         long total = Math.Min(v.TotalClusters, (long)bits.Length * 8), c = 0;
         while (c < total)
         {
-            // ganze volle Bytes schnell überspringen
             if ((c & 7) == 0 && c + 8 <= total && bits[c >> 3] == 0xFF) { c += 8; continue; }
             if (Used(bits, c)) { c++; continue; }
             long start = c;
@@ -111,7 +110,7 @@ public static class NtfsScanner
         };
     }
 
-    /// <summary>Wie viele Cluster der Datei inzwischen wieder belegt sind.</summary>
+    /// <summary>Nach dem Anteil inzwischen wieder belegter Cluster.</summary>
     private static Chance Rate(Rec r, NtfsVolume v, byte[]? bitmap)
     {
         long need = (r.Size + v.ClusterSize - 1) / v.ClusterSize, have = 0, used = 0;
@@ -300,7 +299,6 @@ public static class NtfsScanner
         return true;
     }
 
-    /// <summary>Bootsektor, Lage der $MFT und Zugriff auf Metadateien.</summary>
     private sealed class NtfsVolume
     {
         public required BlockDevice Dev;

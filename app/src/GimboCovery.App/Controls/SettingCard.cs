@@ -41,10 +41,7 @@ public sealed class SettingCard : ContentControl
         set => SetValue(IconProperty, value);
     }
 
-    /// <summary>
-    /// Farbe des Symbols (nur mit den Ui-Stilen, siehe UiStyles.xaml). Standard ist grau wie die Beschreibung;
-    /// eine Farbe nur, wenn das Symbol einen Zustand zeigt (z. B. Ok/Error für „ffmpeg gefunden“).
-    /// </summary>
+    /// <summary>Symbolfarbe; Neutral ist grau wie die Beschreibung, eine Farbe nur, wenn das Symbol einen Zustand zeigt.</summary>
     public UiTone Tone
     {
         get => (UiTone)GetValue(ToneProperty);
@@ -70,7 +67,7 @@ public sealed class SettingCard : ContentControl
         set => SetValue(WideProperty, value);
     }
 
-    /// <summary>Steht in einer <see cref="SettingGroup"/>: als Zeile mit Trennlinie statt als eigene Karte.</summary>
+    /// <summary>In einer <see cref="SettingGroup"/>: Zeile statt eigener Karte.</summary>
     public static readonly DependencyProperty GroupedProperty =
         SettingGroup.GroupedProperty.AddOwner(typeof(SettingCard),
             new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
@@ -81,7 +78,7 @@ public sealed class SettingCard : ContentControl
         set => SetValue(GroupedProperty, value);
     }
 
-    /// <summary>Hängt von der Einstellung darüber ab: eingerückt unter deren Schrift, ohne Symbol.</summary>
+    /// <summary>Unterpunkt der Einstellung darüber: eingerückt, ohne Symbol.</summary>
     public static readonly DependencyProperty SubProperty =
         DependencyProperty.Register(nameof(Sub), typeof(bool), typeof(SettingCard), new PropertyMetadata(false));
 

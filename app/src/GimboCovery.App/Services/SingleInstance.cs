@@ -1,6 +1,6 @@
 namespace GimboCovery.App.Services;
 
-/// <summary>Nur ein Programm gleichzeitig. Ein zweiter Start holt das laufende Fenster nach vorn und beendet sich.</summary>
+/// <summary>Ein zweiter Start holt das laufende Fenster nach vorn und beendet sich.</summary>
 public sealed class SingleInstance : IDisposable
 {
     private const string MutexName = @"Local\GimboCovery.Instanz";
@@ -11,7 +11,7 @@ public sealed class SingleInstance : IDisposable
     private readonly bool _owner;
     private RegisteredWaitHandle? _wait;
 
-    /// <param name="wait">Wie lange auf eine noch laufende Instanz warten (nach einem Update beendet sich die alte gerade).</param>
+    /// <param name="wait">Nach einem Update beendet sich die alte Instanz gerade noch.</param>
     public SingleInstance(TimeSpan wait = default)
     {
         _mutex = new Mutex(false, MutexName);

@@ -14,10 +14,7 @@ public partial class SettingsPage : Page
         BuildChangelog();
     }
 
-    /// <summary>
-    /// Eingebauter Changelog wie Gimbo Wall 2.1.10: die installierte Version zugeklappt, darunter zugeklappt „Frühere Versionen · N“
-    /// mit den 5 neuesten früheren und einem Link für den Rest.
-    /// </summary>
+    /// <summary>Installierte Version und „Frühere Versionen“ (die 5 neuesten, Rest per Link), beide zugeklappt.</summary>
     private void BuildChangelog()
     {
         var entries = Changelog.Load(L.German);

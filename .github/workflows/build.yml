@@ -15,7 +15,7 @@ on:
         required: false
         default: ''
 
-# Ein neuer Push bricht den alten Lauf desselben Zweigs ab; Tag-Builds und Releases von Hand laufen immer zu Ende.
+# Neuer Push bricht den alten Lauf ab; Tags und Releases von Hand laufen zu Ende.
 concurrency:
   group: build-${{ github.ref }}-${{ inputs.version || 'ci' }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') && !inputs.version }}
@@ -100,7 +100,7 @@ jobs:
         timeout-minutes: 20
         shell: pwsh
         run: |
-          # Eigene Fassung ohne Adminrechte-Manifest (Shots=true), damit kein UAC-Fenster den Start blockiert
+          # Ohne Admin-Manifest (Shots=true), sonst blockiert UAC
           dotnet build app/src/GimboCovery.App -c Release -p:Shots=true -o shots-bin
           if ($LASTEXITCODE -ne 0) { throw 'Screenshot-Fassung liess sich nicht bauen' }
           foreach ($lang in 'de', 'en') {
@@ -108,12 +108,11 @@ jobs:
             $p = Start-Process -FilePath 'shots-bin\GimboCovery.exe' -ArgumentList '--screenshots', "`"$shots`"", '--lang', $lang, '--offscreen' -PassThru
             if (-not $p.WaitForExit(300000)) { $p.Kill($true); throw "Programm haengt ($lang, keine Antwort nach 300 s)" }
             if (Test-Path "$shots\FEHLER.txt") { Get-Content "$shots\FEHLER.txt"; throw "Fehler beim Start der Oberflaeche ($lang)" }
-            # Kontrastpruefung des Screenshot-Modus: Text, der sich kaum vom Grund abhebt (z. B. schwarz im dunklen Design)
+            # Text mit zu wenig Kontrast
             if (Test-Path "$shots\KONTRAST.txt") { Get-Content "$shots\KONTRAST.txt"; throw "Zu wenig Kontrast in der Oberflaeche ($lang)" }
             if ($p.ExitCode -ne 0) { throw "Exit-Code $($p.ExitCode) ($lang)" }
             Get-ChildItem $shots | Format-Table Name, Length
-            # Alle Bilder auch ins Log (README-Bilder ohne Artefakt-Download)
-            foreach ($f in Get-ChildItem $shots -Filter *.png) {
+                        foreach ($f in Get-ChildItem $shots -Filter *.png) {
               $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
               for ($i = 0; $i -lt $b.Length; $i += 6000) {
                 Write-Output ('SHOT|' + $lang + '-' + $f.Name + '|' + $b.Substring($i, [Math]::Min(6000, $b.Length - $i)))
@@ -121,7 +120,7 @@ jobs:
             }
           }
 
-      # Fuer ein Release muessen Setup und ZIP ankommen (der Release-Job holt sie hier ab), sonst darf das Hochladen scheitern.
+      # Für ein Release müssen Setup und ZIP ankommen.
       - uses: actions/upload-artifact@v7
         continue-on-error: ${{ steps.version.outputs.version == '' }}
         with:
@@ -163,9 +162,8 @@ jobs:
           VERSION: ${{ needs.windows.outputs.version }}
           PRERELEASE: ${{ needs.windows.outputs.prerelease }}
         run: |
-          # Notizen aus CHANGELOG.md (Deutsch) und CHANGELOG.en.md (Englisch), Abschnitt "## X.Y.Z"
+          # Notizen aus beiden Changelogs: Hauptpunkte und der <details>-Block der Fehlerbehebungen
           $ver = $env:VERSION -replace '^v', ''
-          # Hauptpunkte ("- ") und den aufklappbaren Block <details> ... </details> mit den Fehlerbehebungen
           function Get-Section($file) {
             $on = $false; $d = $false
             foreach ($line in Get-Content $file -Encoding utf8) {
@@ -190,7 +188,7 @@ jobs:
           $defix = @(Get-FixBlock 'CHANGELOG.md')
           $enfix = @(Get-FixBlock 'CHANGELOG.en.md')
           $rows = { param($b) @($b | Where-Object { $_ -match '^\| <' }).Count }
-          # Eine Version darf auch nur Fehlerbehebungen haben (nur der <details>-Block, kein Hauptpunkt)
+          # Eine Version darf auch nur Fehlerbehebungen haben
           if (($de.Count -eq 0 -and (& $rows $defix) -eq 0) -or $de.Count -ne $en.Count -or (& $rows $defix) -ne (& $rows $enfix)) {
             Write-Output "::error::$ver fehlt in CHANGELOG.md/CHANGELOG.en.md oder die Punkte passen nicht zusammen."
             exit 1
@@ -208,12 +206,12 @@ jobs:
             $de
             ''
             Get-Fixes $defix
-            "**Setup** (empfohlen): ``Gimbo-Covery-Setup-$env:VERSION.exe`` ausführen, installiert in den Ordner Programme, mit Startmenü-Eintrag und Deinstallation. **Portabel**: ``Gimbo-Covery-$env:VERSION.zip`` entpacken und ``Gimbo Covery.exe`` starten. Gimbo Covery braucht Administratorrechte, weil es Laufwerke direkt liest.", ''
+            "**Setup** (empfohlen) oder **ZIP** (portabel). Braucht Administratorrechte.", ''
             '### <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> English', ''
             $en
             ''
             Get-Fixes $enfix
-            "**Setup** (recommended): run ``Gimbo-Covery-Setup-$env:VERSION.exe``, installs to Program Files, with a Start menu entry and uninstaller. **Portable**: unzip ``Gimbo-Covery-$env:VERSION.zip`` and run ``Gimbo Covery.exe``. Gimbo Covery needs administrator rights because it reads drives directly.", ''
+            "**Setup** (recommended) or **ZIP** (portable). Needs administrator rights.", ''
             '---', ''
             '| Datei / File | SHA-256 |', '|---|---|'
             "| ``$setup`` | ``$hs`` |"
@@ -221,9 +219,8 @@ jobs:
             "<img src='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg' width='18' alt='DE'> [Einrichtung]($url/README.md) · [Alle Änderungen]($url/CHANGELOG.md) &nbsp;·&nbsp; <img src='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg' width='18' alt='GB'> [Setup]($url/README.en.md) · [Changelog]($url/CHANGELOG.en.md)"
           ) -join "`n"
           [IO.File]::WriteAllText((Join-Path $PWD 'notes.md'), $notes, [Text.UTF8Encoding]::new($false))
-          # Das Release entsteht als Entwurf: veröffentlicht wird es erst, wenn die Prüfsummen am PC des Entwicklers
-          # signiert sind (GitHub-Tools\release-signing). Ohne Signatur nimmt die App das Update nicht an.
-          # Gibt es das Release schon (erneuter Lauf), Dateien ersetzen, Notizen erneuern und zurück auf Entwurf; der Tag bleibt.
+          # Nur als Entwurf: veröffentlicht wird nach dem Signieren, ohne Signatur nimmt die App das Update nicht an.
+          # Erneuter Lauf: Dateien und Notizen ersetzen, zurück auf Entwurf.
           $PSNativeCommandUseErrorActionPreference = $false
           gh release view "$env:VERSION" --json tagName 2>&1 | Out-Null
           if ($LASTEXITCODE -eq 0) {

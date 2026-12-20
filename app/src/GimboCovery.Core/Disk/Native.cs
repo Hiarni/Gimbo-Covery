@@ -28,13 +28,13 @@ internal static unsafe class Native
         return len;
     }
 
-    /// <summary>Bytes je Sektor (DISK_GEOMETRY.BytesPerSector), 512 wenn unbekannt.</summary>
+    /// <summary>DISK_GEOMETRY.BytesPerSector, 512 wenn unbekannt.</summary>
     public static int SectorSize(SafeFileHandle h)
     {
         byte* g = stackalloc byte[24];
         return DeviceIoControl(h, IOCTL_DISK_GET_DRIVE_GEOMETRY, null, 0, g, 24, out int r, IntPtr.Zero) && r >= 24 ? *(int*)(g + 20) : 512;
     }
 
-    /// <summary>Handle nur für Abfragen (ohne Leserecht, geht auch ohne Administratorrechte).</summary>
+    /// <summary>Ohne Leserecht, geht darum auch ohne Administratorrechte.</summary>
     public static SafeFileHandle Query(string path) => CreateFileW(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
 }

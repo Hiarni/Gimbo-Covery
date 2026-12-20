@@ -182,8 +182,6 @@ public class CarverTests(ITestOutputHelper output)
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(30), sw.Elapsed.ToString());
     }
 
-    // ---------- Testdateien ----------
-
     private static void U16(List<byte> b, int v, bool le = false)
     {
         var x = new byte[2];

@@ -2,8 +2,10 @@ using Microsoft.Win32;
 
 namespace GimboCovery.App.Services;
 
-/// <summary>Setup-Installation (auch über winget): nach einem Update aus dem Programm (tauscht nur die EXE) die Version unter
-/// „Apps“ nachziehen, sonst sähen Windows und „winget upgrade“ noch die alte. Das Setup installiert für alle Benutzer (HKLM), Covery läuft als Administrator und darf den Eintrag schreiben.</summary>
+/// <summary>
+/// Ein Update aus dem Programm tauscht nur die EXE; ohne Nachtrag im Uninstall-Eintrag sähen Windows und winget die alte Version.
+/// Der Eintrag liegt in HKLM, schreiben darf ihn nur der Prozess mit Adminrechten.
+/// </summary>
 public static class InstallInfo
 {
     // AppId aus installer\GimboCovery.iss, Inno Setup hängt „_is1“ an

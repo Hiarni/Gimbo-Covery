@@ -4,8 +4,6 @@ namespace GimboCovery.Core.Carve;
 
 public static partial class Carver
 {
-    // ---------- PDF ----------
-
     private static Hit? Pdf(Src s, long at)
     {
         if (s[at + 5] is not ('1' or '2') || s[at + 6] != '.') return null;
@@ -47,8 +45,6 @@ public static partial class Carver
         }
         return -1;
     }
-
-    // ---------- ZIP, Office, OpenDocument, EPUB ----------
 
     private static Hit? Zip(Src s, long at)
     {
@@ -144,8 +140,6 @@ public static partial class Carver
         return name.StartsWith("word/") ? "docx" : name.StartsWith("xl/") ? "xlsx" : name.StartsWith("ppt/") ? "pptx" : "zip";
     }
 
-    // ---------- RAR ----------
-
     private static Hit? Rar(Src s, long at)
     {
         bool v5 = s[at + 6] == 1 && s[at + 7] == 0;
@@ -211,8 +205,6 @@ public static partial class Carver
         return -1;
     }
 
-    // ---------- 7z ----------
-
     private static Hit? SevenZip(Src s, long at)
     {
         var start = s.Span(at + 12, 20).ToArray();
@@ -237,8 +229,6 @@ public static partial class Carver
         return ~c;
     }
 
-    // ---------- SQLite (z. B. WhatsApp-Datenbanken) ----------
-
     private static Hit? Sqlite(Src s, long at)
     {
         long page = s.U16(at + 16);
@@ -249,8 +239,6 @@ public static partial class Carver
         long size = page * pages;
         return at + size <= s.Length ? new Hit(size, "db", true) : Cut(s, at, "db");
     }
-
-    // ---------- OLE2: alte Office-Dateien, Outlook-Nachrichten ----------
 
     private static Hit? Ole(Src s, long at)
     {

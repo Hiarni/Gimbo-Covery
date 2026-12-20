@@ -11,13 +11,12 @@ using Wpf.Ui.Controls;
 
 namespace GimboCovery.App.ViewModels;
 
-/// <summary>Ein Ansichtsmodell für alle Seiten: Laufwerke, Suche, Funde, Retten, Abbild, Handy, Einstellungen.</summary>
+/// <summary>Ein Ansichtsmodell für alle Seiten.</summary>
 public sealed partial class MainViewModel : ObservableObject
 {
     public SettingsStore Store { get; }
     public AppSettings Settings { get; }
 
-    /// <summary>Laufende Vorgänge; jede Seite zeigt sie als Fortschrittskarte, die Taskleiste den ersten.</summary>
     public ObservableCollection<Job> Jobs { get; } = [];
 
     public System.Windows.Shell.TaskbarItemProgressState TaskbarState =>
@@ -27,7 +26,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public Job StartJob(string title, SymbolRegular icon, Action? cancel = null) => Job.Start(Jobs, title, icon, cancel);
 
-    /// <summary>Ein Vorgang nach dem anderen (Suche, Retten, Abbild lesen dieselben Laufwerke). Läuft schon etwas, Hinweis und true.</summary>
+    /// <summary>Nur ein Vorgang zur Zeit, alle lesen dieselben Laufwerke; läuft schon etwas: Hinweis und true.</summary>
     public bool Waiting()
     {
         if (Jobs.FirstOrDefault() is not { } j) return false;
@@ -41,7 +40,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private readonly DispatcherTimer _noticeTimer = new();
 
-    /// <summary>Seitenwechsel aus dem Ansichtsmodell (nach dem Start einer Suche zu den Funden).</summary>
+    /// <summary>Seitenwechsel aus dem Ansichtsmodell.</summary>
     public event Action<Type>? Navigate;
 
     public MainViewModel(SettingsStore store, AppSettings settings)
@@ -66,7 +65,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool Busy => Jobs.Count > 0;
 
-    /// <summary>Hinweisleiste: schließt sich nach 10 s, Fehler nach 20 s (wie Gimbo Bench).</summary>
     public void Show(string text, InfoBarSeverity severity = InfoBarSeverity.Informational, bool sticky = false)
     {
         Notice = text;
@@ -83,8 +81,6 @@ public sealed partial class MainViewModel : ObservableObject
         if (!Store.TrySave(Settings)) Show(L.T("Einstellungen nicht gespeichert: ", "Settings not saved: ") + Store.LastSaveError, InfoBarSeverity.Error);
     }
 
-    // ---------- Laufwerke ----------
-
     public ObservableCollection<SourceRow> Sources { get; } = [];
 
     [ObservableProperty]
@@ -93,10 +89,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool HasSource => Source is not null;
 
-    /// <summary>Schnellsuche braucht ein Dateisystem (nicht für ganze Datenträger).</summary>
+    /// <summary>Schnellsuche braucht ein Dateisystem.</summary>
     public bool CanQuick => Source is { Kind: not SourceKind.Disk };
 
-    /// <summary>Was die Auswahl bedeutet: Chancen auf SSDs, Systemlaufwerk, ganzer Datenträger.</summary>
     public string SourceHint => Source switch
     {
         null => L.T("Ein Laufwerk wählen.", "Choose a drive."),
@@ -152,7 +147,6 @@ public sealed partial class MainViewModel : ObservableObject
                                "Without administrator rights, drives cannot be read directly. Please start Gimbo Covery as administrator."), InfoBarSeverity.Warning, sticky: true);
     }
 
-    /// <summary>Abbilddatei (.img, .dd, feste .vhd) öffnen: als Quelle mit ihren Partitionen.</summary>
     [RelayCommand]
     private void OpenImage()
     {
@@ -201,13 +195,10 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    // ---------- Suche ----------
-
     private CancellationTokenSource? _scanCts;
 
-    /// <summary>Herkunft der Funde: „Schnellsuche auf USB-Stick (E:)“.</summary>
     [ObservableProperty] private string _resultsTitle = "";
-    /// <summary>Quelle der Funde (Retten nicht auf denselben Datenträger).</summary>
+    /// <summary>Datenträger der Funde; Retten dorthin wird verhindert.</summary>
     public int ResultsDisk { get; private set; } = -1;
 
     [RelayCommand]
@@ -233,7 +224,7 @@ public sealed partial class MainViewModel : ObservableObject
             fraction = f;
             stage = s;
         });
-        // Fortschritt und Funde gebündelt in die Oberfläche (die Suche meldet tausende in der Sekunde)
+        // gebündelt, die Suche meldet tausende Funde je Sekunde
         var tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         tick.Tick += (_, _) =>
         {
@@ -243,7 +234,7 @@ public sealed partial class MainViewModel : ObservableObject
         tick.Start();
         try
         {
-            // bleibt offen, solange die Funde da sind: Vorschau und Retten lesen später daraus (schließt ClearResults)
+            // bleibt offen für Vorschau und Retten; ClearResults schließt es
             var dev = _resultsDev = await Task.Run(src.Open);
             await Task.Run(() =>
             {
@@ -277,7 +268,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     private long _badBytes;
 
-    /// <summary>Gerät der aktuellen Funde; ihre Open-Funktionen lesen daraus.</summary>
     private BlockDevice? _resultsDev;
 
     private string BadText()

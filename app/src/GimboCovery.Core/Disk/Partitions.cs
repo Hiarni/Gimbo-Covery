@@ -13,12 +13,12 @@ public enum FsType
     ExFat,
 }
 
-/// <summary>Partition auf einem Datenträger (Bytes ab Datenträgeranfang).</summary>
+/// <summary>Offset und Length in Bytes ab Datenträgeranfang.</summary>
 public sealed record Partition(int Index, long Offset, long Length, string Kind, string Name = "");
 
 public static class Partitions
 {
-    /// <summary>Partitionen aus MBR (mit erweiterten Partitionen) oder GPT; leer, wenn keine Tabelle da ist.</summary>
+    /// <summary>MBR (mit erweiterten Partitionen) oder GPT; leer ohne Tabelle.</summary>
     public static List<Partition> Read(BlockDevice disk)
     {
         var mbr = disk.Read(0, 512);
@@ -106,7 +106,6 @@ public static class Partitions
         _ => g.ToString(),
     };
 
-    /// <summary>Dateisystem am Anfang eines Volumes (Bootsektor).</summary>
     public static FsType Detect(ReadOnlySpan<byte> boot)
     {
         if (boot.Length < 512) return FsType.Unknown;

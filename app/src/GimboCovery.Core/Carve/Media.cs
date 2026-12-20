@@ -5,8 +5,6 @@ namespace GimboCovery.Core.Carve;
 
 public static partial class Carver
 {
-    // ---------- ISO-BMFF: MP4, MOV, HEIC, AVIF, CR3, 3GP, M4A ----------
-
     private static readonly HashSet<string> BmffTop =
         ["ftyp", "moov", "mdat", "free", "skip", "wide", "uuid", "meta", "pdin", "moof", "mfra", "styp", "sidx", "ssix", "prft", "udta", "pnot", "junk", "emsg"];
 
@@ -59,8 +57,6 @@ public static partial class Carver
         return secs is 0 or > 6_000_000_000 ? null : Plausible(new DateTime(1904, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(secs).ToLocalTime());
     }
 
-    // ---------- RIFF: AVI, WAV, WEBP ----------
-
     private static Hit? Riff(Src s, long at)
     {
         string? ext = Encoding.ASCII.GetString(s.Span(at + 8, 4)) switch
@@ -81,8 +77,6 @@ public static partial class Carver
         }
         return p <= s.Length ? new Hit(p - at, ext, true) : Cut(s, at, ext);
     }
-
-    // ---------- EBML: MKV, WEBM ----------
 
     private static readonly HashSet<long> MkvTop = [0x114D9B74, 0x1549A966, 0x1654AE6B, 0x1F43B675, 0x1C53BB6B, 0x1941A469, 0x1043A770, 0x1254C367, 0xEC, 0xBF];
 
@@ -147,8 +141,6 @@ public static partial class Carver
         return null;
     }
 
-    // ---------- MP3 ----------
-
     private static readonly int[] V1L3 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
     private static readonly int[] V2L3 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
 
@@ -192,8 +184,6 @@ public static partial class Carver
         if (s.Is(p, "TAG"u8)) p += 128;
         return p <= s.Length ? new Hit(p - at, "mp3", true) : Cut(s, at, "mp3");
     }
-
-    // ---------- FLAC ----------
 
     private static Hit? Flac(Src s, long at)
     {
@@ -312,8 +302,6 @@ public static partial class Carver
         return t;
     }
 
-    // ---------- OGG ----------
-
     private static Hit? Ogg(Src s, long at)
     {
         var first = s.Span(at + 27 + s[at + 26], 8);
@@ -337,8 +325,6 @@ public static partial class Carver
         }
         return pages < 2 ? null : new Hit(p - at, ext, open.Count == 0);
     }
-
-    // ---------- ASF: WMV, WMA ----------
 
     private static readonly byte[] AsfHeader = [0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C];
     private static readonly byte[] AsfData = [0x36, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C];
@@ -369,8 +355,6 @@ public static partial class Carver
         return end <= s.Length ? new Hit(end - at, ext, true) : Cut(s, at, ext);
     }
 
-    // ---------- MPEG-TS, M2TS ----------
-
     private static Hit? Ts(Src s, long at)
     {
         int step = s[at] == 0x47 && s[at + 188] == 0x47 ? 188 : 192, sync = step == 188 ? 0 : 4;
@@ -382,8 +366,6 @@ public static partial class Carver
         }
         return packets < 50 ? null : new Hit(p - at, step == 188 ? "ts" : "mts", true);
     }
-
-    // ---------- MIDI ----------
 
     private static Hit? Midi(Src s, long at)
     {

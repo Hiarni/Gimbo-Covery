@@ -9,10 +9,7 @@ public readonly record struct Extent(long Offset, long Length)
     public bool Sparse => Offset < 0;
 }
 
-/// <summary>
-/// Nur lesender Zugriff auf ein Laufwerk, eine Partition oder eine Abbilddatei, per Position (thread-sicher).
-/// Unlesbare Sektoren kommen als Nullen und werden gezählt: eine sterbende Platte bricht die Suche nicht ab.
-/// </summary>
+/// <summary>Nur lesend, thread-sicher. Unlesbare Sektoren kommen als Nullen und werden gezählt, damit eine sterbende Platte die Suche nicht abbricht.</summary>
 public abstract class BlockDevice : IDisposable
 {
     private long _bad;
@@ -20,7 +17,6 @@ public abstract class BlockDevice : IDisposable
     public string Name { get; init; } = "";
     public abstract long Length { get; }
 
-    /// <summary>Bisher unlesbare Bytes (mit Nullen gefüllt).</summary>
     public virtual long BadBytes => Interlocked.Read(ref _bad);
     protected internal void AddBad(long n) => Interlocked.Add(ref _bad, n);
 
@@ -36,7 +32,6 @@ public abstract class BlockDevice : IDisposable
 
     public BlockDevice Slice(long offset, long length) => new SliceDevice(this, offset, length) { Name = Name };
 
-    /// <summary>Datei aus Stücken dieses Geräts lesen.</summary>
     public Stream Open(IReadOnlyList<Extent> extents, long length) => new ExtentStream(this, extents, length);
 
     public virtual void Dispose() => GC.SuppressFinalize(this);
@@ -154,7 +149,7 @@ public sealed class FileDevice : BlockDevice
     }
 }
 
-/// <summary>Ausschnitt (Partition) eines anderen Geräts; schließt es nur mit <paramref name="owns"/> (dann gehört es dem Ausschnitt).</summary>
+/// <summary>Schließt das Gerät darunter nur mit <paramref name="owns"/>.</summary>
 public sealed class SliceDevice(BlockDevice inner, long start, long length, bool owns = false) : BlockDevice
 {
     public long Start { get; } = start;
@@ -177,7 +172,6 @@ public sealed class SliceDevice(BlockDevice inner, long start, long length, bool
     }
 }
 
-/// <summary>Gerät im Speicher (Tests, kleine Abbilder).</summary>
 public sealed class MemoryDevice(byte[] data) : BlockDevice
 {
     public byte[] Data { get; } = data;

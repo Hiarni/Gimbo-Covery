@@ -8,10 +8,9 @@ using GimboCovery.Core.Windows;
 
 namespace GimboCovery.Core;
 
-/// <summary>Setzt die Suchverfahren zusammen: Schnellsuche (Dateisystem, Papierkorb, Schattenkopien) und Tiefensuche.</summary>
 public static class Scanning
 {
-    /// <summary>Gelöschte Dateien mit Namen; mit Laufwerksbuchstaben (<paramref name="root"/>) auch Papierkorb und Schattenkopien.</summary>
+    /// <summary>Dateisystem; mit <paramref name="root"/> auch Papierkorb und Schattenkopien.</summary>
     public static void Quick(BlockDevice vol, string? root, ScanContext ctx)
     {
         var fs = Partitions.Detect(vol);
@@ -37,7 +36,7 @@ public static class Scanning
         ShadowScan.Scan(root, Part(ctx, 0.85, 1));
     }
 
-    /// <summary>Tiefensuche nach Dateisignaturen; bei bekanntem Dateisystem nur im freien Platz (vorhandene Dateien braucht niemand doppelt).</summary>
+    /// <summary>Bei bekanntem Dateisystem nur im freien Platz: vorhandene Dateien braucht niemand doppelt.</summary>
     public static void Deep(BlockDevice dev, ScanContext ctx, bool freeOnly = true) => Carver.Scan(dev, ctx, freeOnly ? FreeRanges(dev) : null);
 
     public static List<Extent>? FreeRanges(BlockDevice vol) => Partitions.Detect(vol) switch
@@ -48,7 +47,7 @@ public static class Scanning
         _ => null,
     };
 
-    /// <summary>Teilsuche, deren Fortschritt 0…1 auf <paramref name="from"/>…<paramref name="to"/> des Ganzen abgebildet wird.</summary>
+    /// <summary>Bildet den Fortschritt 0…1 auf <paramref name="from"/>…<paramref name="to"/> ab.</summary>
     public static ScanContext Part(ScanContext ctx, double from, double to) =>
         new(ctx.Add, ctx.Token, (f, s) => ctx.Report(from + f * (to - from), s));
 }

@@ -13,7 +13,7 @@ public partial class App : Application
 {
     public static MainViewModel Vm { get; private set; } = null!;
 
-    /// <summary>Bildschirmfoto-Modus (README, CI): Demodaten, alle Seiten als PNG, dann Ende. Nichts wird geschrieben.</summary>
+    /// <summary>Bildschirmfoto-Modus: Demodaten, alle Seiten als PNG, dann Ende; nichts wird geschrieben.</summary>
     public static DemoData? Demo { get; private set; }
 
     public static string? ScreenshotFolder { get; private set; }
@@ -29,7 +29,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        // Unerwarteter Fehler in einem Knopf: melden statt das Programm still zu beenden
+        // Fehler in einem Knopf melden, statt das Programm still zu beenden
         DispatcherUnhandledException += (_, ex) =>
         {
             ex.Handled = true;
@@ -46,7 +46,7 @@ public partial class App : Application
         AppSettings settings;
         if (ScreenshotFolder is null)
         {
-            // Nur ein Gimbo Covery: ein zweiter Start holt das laufende Fenster nach vorn. Nach einem Update kurz auf die alte Fassung warten.
+            // Nach einem Update kurz warten, bis sich die alte Fassung beendet hat.
             _single = new SingleInstance(args.Contains("--nach-update") ? TimeSpan.FromSeconds(15) : default);
             if (!_single.IsFirst)
             {
@@ -95,7 +95,7 @@ public partial class App : Application
             return;
         }
         _ = StartBackgroundAsync(settings);
-        // Läuft das Programm länger, alle 6 Stunden nach Updates sehen (die Prüfung selbst achtet auf den Abstand)
+        // die Prüfung selbst achtet auf den Abstand von 6 Stunden
         _updateTimer.Tick += async (_, _) => await Vm.CheckUpdateAutoAsync();
         _updateTimer.Start();
     }
@@ -107,7 +107,6 @@ public partial class App : Application
         await Vm.CheckUpdateAutoAsync();
     }
 
-    /// <summary>Fenster zeigen und nach vorn holen (Infobereich, zweiter Start).</summary>
     public void ShowMainWindow()
     {
         if (MainWindow is not { } w) return;
@@ -127,12 +126,12 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    /// <summary>Neu starten (Wiederherstellen, Update). Ohne Speichern, damit eine bereitgelegte Sicherung nicht überschrieben wird.</summary>
+    /// <summary>Ohne <paramref name="saveSettings"/> bleibt eine bereitgelegte Sicherung unangetastet.</summary>
     public static void Restart(bool saveSettings, bool afterUpdate = false)
     {
         if (Current is App app) app._skipSave = !saveSettings;
         if (saveSettings) Vm.SaveSettings();
-        // Neue Fassung wartet auf das Ende dieser (Einzelinstanz).
+        // Die neue Fassung wartet auf das Ende dieser (Einzelinstanz).
         var args = "--nach-update";
         if (Environment.ProcessPath is { } exe) Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false });
         Current.Shutdown();
@@ -144,7 +143,7 @@ public static class ThemeHelper
     public static void Apply(ThemeMode mode)
     {
         Controls.ThemeBrushes.Ensure();
-        // Beobachten geht erst, wenn das Fenster geladen ist; OnStartup ruft Apply dafür nach Loaded noch einmal
+        // Beobachten geht erst nach Loaded; OnStartup ruft Apply dann noch einmal
         var window = Application.Current?.MainWindow is { IsLoaded: true } w ? w : null;
         Wpf.Ui.Appearance.ApplicationTheme theme;
         if (mode == ThemeMode.System)
@@ -161,7 +160,7 @@ public static class ThemeHelper
         Apply(theme);
     }
 
-    /// <summary>Im Bildschirmfoto-Modus immer das Gimbo-Türkis als Akzent, damit die README-Bilder überall gleich aussehen.</summary>
+    /// <summary>Im Bildschirmfoto-Modus fester Akzent, damit die Bilder auf jedem PC gleich aussehen.</summary>
     public static void Apply(Wpf.Ui.Appearance.ApplicationTheme theme)
     {
         if (App.Demo is null)

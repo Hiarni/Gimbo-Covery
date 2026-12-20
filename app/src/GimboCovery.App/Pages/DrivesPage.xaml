@@ -87,7 +87,6 @@
                 </ui:ListView>
             </Border>
 
-            <!-- Aktionskarte: was gewählt ist, was es bedeutet, und die beiden Suchen -->
             <Border Grid.Column="2" VerticalAlignment="Top" Padding="22,20" Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'GEWÄHLT', 'SELECTED'}" />

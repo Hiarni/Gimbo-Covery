@@ -13,11 +13,10 @@ public enum ThemeMode
 
 public enum UpdateMode
 {
-    /// <summary>Nur per Knopf suchen.</summary>
     Manual,
-    /// <summary>Beim Start und alle 6 Stunden suchen und Bescheid geben.</summary>
+    /// <summary>Beim Start und alle 6 Stunden suchen, nur melden.</summary>
     Notify,
-    /// <summary>Suchen und einspielen, sobald gerade nichts läuft.</summary>
+    /// <summary>Einspielen, sobald gerade nichts läuft.</summary>
     Automatic,
 }
 
@@ -32,7 +31,7 @@ public sealed class WindowPlace
 
 public sealed class AppSettings
 {
-    /// <summary>Kennung in der Datei: so erkennt „Wiederherstellen“ eine Sicherung von Gimbo Covery.</summary>
+    /// <summary>Daran erkennt „Wiederherstellen“ eine Sicherung von Gimbo Covery.</summary>
     public string App { get; set; } = "Gimbo Covery";
 
     public UiLanguage Language { get; set; } = UiLanguage.Auto;
@@ -40,13 +39,11 @@ public sealed class AppSettings
     public UpdateMode Updates { get; set; } = UpdateMode.Notify;
     public DateTime LastUpdateCheck { get; set; }
 
-    /// <summary>Zuletzt gewählter Zielordner fürs Retten.</summary>
     public string LastTarget { get; set; } = "";
-    /// <summary>Zuletzt gewählter Ordner für Abbilder.</summary>
     public string LastImageFolder { get; set; } = "";
-    /// <summary>Eigenes adb.exe (leer = das heruntergeladene oder eines im PATH).</summary>
+    /// <summary>Leer = heruntergeladenes adb oder PATH.</summary>
     public string AdbPath { get; set; } = "";
-    /// <summary>Gefundene Dateien, die nur 0 Byte haben oder ganz leer sind, ausblenden.</summary>
+    /// <summary>Als leer gilt auch eine Datei aus lauter Nullen.</summary>
     public bool HideEmpty { get; set; } = true;
 
     public bool SidebarOpen { get; set; }
@@ -62,7 +59,7 @@ public sealed class AppSettings
     }
 }
 
-/// <summary>Einstellungen in %APPDATA%\GimboCovery\settings.json, mit Sicherung/Wiederherstellung wie im Gimbo Converter 3.2.4.</summary>
+/// <summary>settings.json in %APPDATA%\GimboCovery, mit Sicherung und Wiederherstellung.</summary>
 public sealed class SettingsStore
 {
     public static readonly JsonSerializerOptions Json = new()
@@ -76,7 +73,7 @@ public sealed class SettingsStore
     public string Folder { get; }
     public string SettingsFile => Path.Combine(Folder, "settings.json");
 
-    /// <summary>Sicherung, die beim nächsten Start übernommen wird (das laufende Programm speichert beim Beenden noch einmal).</summary>
+    /// <summary>Erst beim nächsten Start übernommen, weil das laufende Programm beim Beenden noch einmal speichert.</summary>
     public string PendingRestoreFile => Path.Combine(Folder, "settings.wiederherstellen.json");
     public string BeforeRestoreFile => Path.Combine(Folder, "settings.vor-wiederherstellung.json");
 

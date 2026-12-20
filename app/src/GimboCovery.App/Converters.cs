@@ -24,7 +24,7 @@ public sealed class BoolVisConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
-/// <summary>Für RadioButtons an einer Aufzählung: IsChecked = Wert == Parameter; beim Anklicken den Parameter zurück.</summary>
+/// <summary>RadioButton an einer Aufzählung: IsChecked = (Wert == Parameter), beim Anklicken zurück der Parameter.</summary>
 public sealed class EqualsConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>

@@ -15,7 +15,6 @@
             <ItemsControl Focusable="False" ItemsSource="{Binding Jobs}" />
             <ui:InfoBar Margin="0,0,0,12" IsClosable="True" IsOpen="{Binding NoticeOpen, Mode=TwoWay}" Message="{Binding Notice}" Severity="{Binding NoticeSeverity}" />
 
-            <!-- Schritt 1: adb -->
             <Border Margin="0,0,0,12" Padding="22,18" Style="{StaticResource Card}" Visibility="{Binding NoAdb, Converter={StaticResource Vis}}">
                 <DockPanel>
                     <ui:Button Margin="16,0,0,0" VerticalAlignment="Center" Appearance="Primary" Command="{Binding DownloadAdbCommand}" Content="{l:T 'Laden', 'Download'}" DockPanel.Dock="Right" Icon="{ui:SymbolIcon ArrowDownload24}" />
@@ -27,7 +26,6 @@
                 </DockPanel>
             </Border>
 
-            <!-- Schritt 2: Debugging einschalten -->
             <Border Margin="0,0,0,12" Padding="22,18" Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'AM HANDY', 'ON THE PHONE'}" />
@@ -37,7 +35,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Schritt 3: Gerät wählen und suchen -->
             <Border Margin="0,0,0,12" Padding="22,18" Style="{StaticResource Card}" Visibility="{Binding HasAdb, Converter={StaticResource Vis}}">
                 <StackPanel>
                     <DockPanel>
@@ -59,7 +56,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Kabellos -->
             <Border Margin="0,0,0,12" Padding="22,18" Style="{StaticResource Card}" Visibility="{Binding HasAdb, Converter={StaticResource Vis}}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'OHNE KABEL (AB ANDROID 11)', 'WITHOUT A CABLE (ANDROID 11 AND LATER)'}" />

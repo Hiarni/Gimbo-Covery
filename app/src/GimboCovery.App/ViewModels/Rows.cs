@@ -14,20 +14,20 @@ public enum SourceKind
     Image,
 }
 
-/// <summary>Ein Eintrag in der Laufwerksliste: ganzer Datenträger, ein Volume darauf oder eine Abbilddatei bzw. eine Partition darin.</summary>
+/// <summary>Datenträger, Volume, Abbilddatei oder Partition darin.</summary>
 public sealed partial class SourceRow : ObservableObject
 {
     public required SourceKind Kind { get; init; }
     public required string Title { get; init; }
     public string Detail { get; init; } = "";
     public required Func<BlockDevice> Open { get; init; }
-    /// <summary>„E:\“, wenn das Volume einen Buchstaben hat (dann auch Papierkorb und Schattenkopien).</summary>
+    /// <summary>Nur mit Laufwerksbuchstaben; dann gibt es auch Papierkorb und Schattenkopien.</summary>
     public string? Root { get; init; }
-    /// <summary>Datenträgernummer (-1 bei Abbildern): Retten auf denselben Datenträger wird verhindert.</summary>
+    /// <summary>-1 bei Abbildern.</summary>
     public int DiskNumber { get; init; } = -1;
     public FsType Fs { get; init; }
     public long Size { get; init; }
-    /// <summary>SSD mit TRIM: gelöschte Daten sind dort meist schon geleert.</summary>
+    /// <summary>SSD mit TRIM: gelöschte Bereiche sind meist schon geleert.</summary>
     public bool TrimWarning { get; init; }
     public bool Indent => Kind == SourceKind.Volume;
 
@@ -42,7 +42,6 @@ public sealed partial class SourceRow : ObservableObject
     public string FsText => Kind == SourceKind.Disk ? "" : Fs == FsType.Unknown ? L.T("Dateisystem unbekannt", "Unknown file system") : Partitions.Text(Fs);
 }
 
-/// <summary>Ein Fund in der Ergebnisliste.</summary>
 public sealed partial class FoundRow(FoundFile file) : ObservableObject
 {
     public FoundFile File { get; } = file;
@@ -73,7 +72,6 @@ public sealed partial class FoundRow(FoundFile file) : ObservableObject
         _ => L.T("Unbekannt", "Unknown"),
     };
 
-    /// <summary>Farbe des Punkts vor dem Zustand: grün, gelb, rot, grau.</summary>
     public Brush ChanceBrush => File.Chance switch
     {
         Chance.Good => Tone(0x2E, 0xA0, 0x43),

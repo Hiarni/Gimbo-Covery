@@ -40,7 +40,6 @@ public class UpdateTests
         const string zip = "Gimbo-Covery-v1.1.0.zip", old = "Gimbo-Covery-v1.0.0.zip";
         using var foreign = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var other = new string('f', 64);
-        // keine Signatur
         Assert.False(AppUpdate.Parse(Release(zip, Sha, null), Pub)!.Signed);
         // Datei auf GitHub ausgetauscht: Prüfsumme passt nicht mehr zur Signatur
         Assert.False(AppUpdate.Parse(Release(zip, other, $"{zip} {Sign(Key, zip, Sha)}"), Pub)!.Signed);
@@ -48,7 +47,6 @@ public class UpdateTests
         Assert.False(AppUpdate.Parse(Release(zip, Sha, $"{zip} {Sign(foreign, zip, Sha)}"), Pub)!.Signed);
         // altes, echt signiertes Paket unter einem neuen Tag
         Assert.False(AppUpdate.Parse(Release(old, Sha, $"{old} {Sign(Key, old, Sha)}"), Pub)!.Signed);
-        // kaputter Signaturtext
         Assert.False(AppUpdate.Parse(Release(zip, Sha, $"{zip} ###"), Pub)!.Signed);
     }
 

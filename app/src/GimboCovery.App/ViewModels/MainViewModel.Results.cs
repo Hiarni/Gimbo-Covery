@@ -20,10 +20,9 @@ public sealed partial class MainViewModel
 
     private readonly ConcurrentQueue<FoundFile> _incoming = new();
 
-    /// <summary>„All“, „Photo“, „Video“ … (Filter-Chips).</summary>
+    /// <summary>„All“ oder ein <see cref="FileKind"/>-Name.</summary>
     [ObservableProperty] private string _kindFilter = "All";
     [ObservableProperty] private string _search = "";
-    /// <summary>Nur Funde mit guter Chance zeigen.</summary>
     [ObservableProperty] private bool _onlyGood;
     [ObservableProperty] private FoundRow? _current;
     [ObservableProperty] private BitmapSource? _preview;
@@ -37,10 +36,10 @@ public sealed partial class MainViewModel
     public int CountArchive => _kinds[(int)FileKind.Archive];
     public int CountOther => _kinds[(int)FileKind.Other];
 
-    /// <summary>Funde je Art, einmal je Änderung gezählt (nicht sechsmal durch die ganze Liste).</summary>
+    /// <summary>Je Änderung mitgezählt, statt für jeden Zähler die ganze Liste zu durchlaufen.</summary>
     private readonly int[] _kinds = new int[Enum.GetValues<FileKind>().Length];
 
-    /// <summary>Während „Alle markieren“: nicht nach jeder Zeile die Summe neu rechnen.</summary>
+    /// <summary>Bei „Alle markieren“ nicht nach jeder Zeile die Summe neu rechnen.</summary>
     private bool _bulkMark;
 
     public bool HasFound => Found.Count > 0;
@@ -84,7 +83,7 @@ public sealed partial class MainViewModel
 
     private void Enqueue(FoundFile f) => _incoming.Enqueue(f);
 
-    /// <summary>Gesammelte Funde in die Liste (im UI-Thread, gebündelt).</summary>
+    /// <summary>Nur im UI-Thread aufrufen.</summary>
     private void Flush()
     {
         if (_incoming.IsEmpty) return;
@@ -95,7 +94,7 @@ public sealed partial class MainViewModel
             row.PropertyChanged += (_, e) => { if (!_bulkMark && e.PropertyName == nameof(FoundRow.Marked)) OnPropertyChanged(nameof(MarkedText)); };
             rows.Add(row);
         }
-        // in einem Rutsch: einzeln hinzufügen ließe die Liste bei zehntausenden Funden stocken (zählt über CollectionChanged)
+        // in einem Rutsch: einzeln ließe die Liste bei zehntausenden Funden stocken
         Found.AddRange(rows);
     }
 
@@ -110,7 +109,7 @@ public sealed partial class MainViewModel
         Search = "";
     }
 
-    /// <summary>Nur für Bildschirmfotos: Fund aufnehmen; null schreibt die gesammelten in die Liste.</summary>
+    /// <summary>Nur für Bildschirmfotos; null schreibt die gesammelten Funde in die Liste.</summary>
     public void Demo(FoundFile? f)
     {
         if (f is null) Flush();
@@ -130,8 +129,6 @@ public sealed partial class MainViewModel
         }
         OnPropertyChanged(nameof(MarkedText));
     }
-
-    // ---------- Vorschau ----------
 
     private CancellationTokenSource? _previewCts;
 
@@ -187,8 +184,6 @@ public sealed partial class MainViewModel
         return (null, null);
     }
 
-    // ---------- Retten ----------
-
     [RelayCommand]
     private async Task Recover()
     {
@@ -203,7 +198,7 @@ public sealed partial class MainViewModel
         };
         if (App.Demo is not null || dlg.ShowDialog() != true) return;
         var target = dlg.FolderName;
-        // Retten auf denselben Datenträger überschreibt genau die Bereiche, aus denen gerade gerettet wird
+        // Retten auf denselben Datenträger überschriebe genau die Bereiche, aus denen gerettet wird
         if (ResultsDisk >= 0 && Drives.DiskOf(target) == ResultsDisk)
         {
             Show(L.T("Bitte ein anderes Laufwerk wählen: Retten auf denselben Datenträger kann die gesuchten Daten überschreiben.",

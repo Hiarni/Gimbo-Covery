@@ -7,16 +7,16 @@ using GimboCovery.Core.Util;
 
 namespace GimboCovery.Core.Windows;
 
-/// <summary>Schattenkopie (Wiederherstellungspunkt, Dateiversion): Gerätepfad wie \\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy3.</summary>
+/// <summary>Device wie \\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy3.</summary>
 public sealed record Snapshot(string Device, DateTime Created);
 
-/// <summary>Findet in Schattenkopien Dateien, die es heute nicht mehr gibt oder die sich seitdem geändert haben.</summary>
+/// <summary>Dateien, die es heute nicht mehr gibt oder die sich seitdem geändert haben.</summary>
 public static class ShadowScan
 {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool GetVolumeNameForVolumeMountPointW(string mountPoint, StringBuilder name, int size);
 
-    /// <summary>Schattenkopien des Laufwerks, neueste zuerst; leer ohne Administratorrechte.</summary>
+    /// <summary>Neueste zuerst; leer ohne Administratorrechte.</summary>
     public static List<Snapshot> List(string root)
     {
         var list = new List<Snapshot>();

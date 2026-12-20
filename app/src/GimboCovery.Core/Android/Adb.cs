@@ -6,13 +6,12 @@ using GimboCovery.Core.Util;
 
 namespace GimboCovery.Core.Android;
 
-/// <summary>Handy laut „adb devices -l“; nur bei State „device“ ist es freigegeben (sonst „unauthorized“ oder „offline“).</summary>
+/// <summary>Zeile aus „adb devices -l“; freigegeben nur bei State „device“.</summary>
 public sealed record PhoneDevice(string Serial, string State, string Model)
 {
     public bool Ready => State == "device";
 }
 
-/// <summary>Android-Handy über USB- oder WLAN-Debugging (adb aus den Platform-Tools von Google).</summary>
 public static class Adb
 {
     public const string ToolsUrl = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
@@ -20,7 +19,7 @@ public static class Adb
     public static string Home => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GimboCovery");
     public static string BundledAdb => Path.Combine(Home, "platform-tools", "adb.exe");
 
-    /// <summary>adb.exe: eigener Pfad aus den Einstellungen, heruntergeladene Platform-Tools oder PATH; null = keins da.</summary>
+    /// <summary>Eigener Pfad, heruntergeladene Platform-Tools oder PATH; null = keins da.</summary>
     public static string? Find(string? custom = null)
     {
         if (!string.IsNullOrWhiteSpace(custom) && File.Exists(custom)) return custom;
@@ -37,7 +36,6 @@ public static class Adb
         return null;
     }
 
-    /// <summary>Platform-Tools von Google laden und nach %LOCALAPPDATA%\GimboCovery\platform-tools entpacken.</summary>
     public static async Task<string> DownloadAsync(HttpClient http, IProgress<double>? p, CancellationToken ct)
     {
         Directory.CreateDirectory(Home);
@@ -78,10 +76,7 @@ public static class Adb
 
     private static bool _serverUp;
 
-    /// <summary>
-    /// Den adb-Server einmal ohne umgeleitete Ausgabe starten: der Server erbt sonst die Pipes und
-    /// jeder spätere Aufruf wartet vergeblich auf deren Ende.
-    /// </summary>
+    /// <summary>Server ohne umgeleitete Ausgabe starten: erbt er die Pipes, wartet jeder spätere Aufruf vergeblich auf ihr Ende.</summary>
     private static void EnsureServer(string adb)
     {
         if (_serverUp) return;
@@ -90,7 +85,7 @@ public static class Adb
         _serverUp = true;
     }
 
-    /// <summary>adb aufrufen; stdout und stderr gleichzeitig lesen, mit Zeitgrenze und Abbruch.</summary>
+    /// <summary>stdout und stderr gleichzeitig lesen, damit kein voller Puffer adb blockiert.</summary>
     public static (int Code, string Out, string Err) Run(string adb, IEnumerable<string> args, TimeSpan timeout, CancellationToken ct = default)
     {
         EnsureServer(adb);
@@ -141,7 +136,7 @@ public static class Adb
         return list;
     }
 
-    /// <summary>WLAN-Debugging (ab Android 11): mit dem Kopplungscode koppeln. Rückgabe: geklappt und adbs Meldung.</summary>
+    /// <summary>WLAN-Debugging per Kopplungscode (ab Android 11).</summary>
     public static (bool Ok, string Message) Pair(string adb, string hostPort, string code, CancellationToken ct = default)
     {
         var r = Run(adb, ["pair", hostPort, code], TimeSpan.FromSeconds(30), ct);
@@ -159,10 +154,7 @@ public static class Adb
     /// <summary>Für die Shell am Handy in einfache Anführungszeichen setzen ('a'\''b' für ein ' im Namen).</summary>
     public static string Quote(string s) => "'" + s.Replace("'", "'\\''") + "'";
 
-    /// <summary>
-    /// Sucht, was sich ohne Root retten lässt: Papierkorb von Android (.trashed-…), Papierkörbe der Hersteller,
-    /// Vorschaubilder und Medien der Messenger. Interner Speicher und SD-Karte im Handy.
-    /// </summary>
+    /// <summary>Was ohne Root zu retten ist: Papierkörbe (Android, Hersteller), Vorschaubilder, Messenger-Medien; intern und SD-Karte.</summary>
     public static void Scan(string adb, string serial, ScanContext ctx)
     {
         ctx.Report(0, L.T("Durchsucht das Handy", "Searching the phone"));
@@ -230,7 +222,7 @@ public static class Adb
         return (rest, null);
     }
 
-    /// <summary>Datei vom Handy als Stream (adb exec-out cat, binär sauber); Schließen beendet adb.</summary>
+    /// <summary>Über adb exec-out cat (binär sauber); Schließen beendet adb.</summary>
     public static Stream OpenFile(string adb, string serial, string path)
     {
         EnsureServer(adb);

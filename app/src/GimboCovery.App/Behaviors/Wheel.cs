@@ -8,9 +8,8 @@ using System.Windows.Media;
 namespace GimboCovery.App.Behaviors;
 
 /// <summary>
-/// Einheitliches Scrollen für Seiten und Listen: gleicher Schritt je Rastung, innen erst die Liste, dann die Seite,
-/// und kein Springen beim Anklicken (WPF holt sonst jedes angeklickte Feld ganz ins Bild).
-/// Listen mit Virtualisierung brauchen dazu VirtualizingPanel.ScrollUnit="Pixel", sonst rechnen sie in ganzen Zeilen.
+/// Einheitliches Scrollen: gleicher Schritt je Rastung, innen erst die Liste, dann die Seite, kein Springen beim Anklicken.
+/// Virtualisierte Listen brauchen VirtualizingPanel.ScrollUnit="Pixel", sonst rechnen sie in ganzen Zeilen.
 /// </summary>
 public static class Wheel
 {
@@ -31,8 +30,8 @@ public static class Wheel
         if (sv.IsLoaded) OnLoaded(sv, null);
     }
 
-    // Der ScrollViewer behandelt "ins Bild holen" in seinem Klassen-Handler, also vor eigenen Handlern an ihm selbst:
-    // abfangen muss es sein Inhalt. Inhalt erst nach dem Laden sicher gesetzt (auch das ItemsPresenter einer Liste).
+    // Der ScrollViewer behandelt "ins Bild holen" im Klassen-Handler vor eigenen Handlern, daher am Inhalt abfangen;
+    // der steht erst nach dem Laden sicher fest.
     private static void OnLoaded(object sender, RoutedEventArgs? e)
     {
         if (sender is not ScrollViewer { Content: FrameworkElement content }) return;
@@ -40,8 +39,7 @@ public static class Wheel
         content.RequestBringIntoView += OnRequestBringIntoView;
     }
 
-    // Mit der Maus angeklickt: das Element ist schon zu sehen, die Seite bleibt stehen (wie im Browser).
-    // Über die Tastatur (Tab) oder aus dem Code gilt weiter: ins Bild holen.
+    // Nur bei Mausklick unterdrücken; Tab und Code holen weiter ins Bild.
     private static void OnRequestBringIntoView(object sender, RequestBringIntoViewEventArgs e)
     {
         if (Mouse.LeftButton == MouseButtonState.Pressed || Mouse.RightButton == MouseButtonState.Pressed) e.Handled = true;
@@ -71,7 +69,7 @@ public static class Wheel
         e.Handled = true;
     }
 
-    // Offset in Pixeln? Eine Liste, die in ganzen Zeilen scrollt, behält ihr eigenes Verhalten.
+    // Listen, die in ganzen Zeilen scrollen, behalten ihr eigenes Verhalten.
     private static bool InPixels(ScrollViewer sv) =>
         !sv.CanContentScroll || (sv.TemplatedParent is DependencyObject owner && VirtualizingPanel.GetScrollUnit(owner) == ScrollUnit.Pixel);
 

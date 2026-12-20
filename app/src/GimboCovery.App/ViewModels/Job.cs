@@ -7,10 +7,7 @@ using Wpf.Ui.Controls;
 
 namespace GimboCovery.App.ViewModels;
 
-/// <summary>
-/// Ein laufender Vorgang (Umwandeln, Cover, Taggen, Speichern, Umbenennen, Updates) für die gemeinsame Fortschrittskarte:
-/// Prozent, Stand, vergangene Zeit, Restzeit, Ende, Tempo bzw. Treffer und was gerade dran ist; die Zeiten laufen jede Sekunde mit.
-/// </summary>
+/// <summary>Laufender Vorgang für die gemeinsame Fortschrittskarte; die Zeiten laufen jede Sekunde mit.</summary>
 public sealed partial class Job : ObservableObject
 {
     private readonly ObservableCollection<Job> _owner;
@@ -27,7 +24,7 @@ public sealed partial class Job : ObservableObject
     [ObservableProperty] private string _remaining = "";
     [ObservableProperty] private string _endsAt = "–";
     [ObservableProperty] private bool _cancelling;
-    /// <summary>Läuft schon ein paar Sekunden: erst dann lohnen Restzeit und Kennzahlen (kurze Vorgänge zeigen nur den Balken).</summary>
+    /// <summary>Erst nach ein paar Sekunden lohnen Restzeit und Kennzahlen; kurze Vorgänge zeigen nur den Balken.</summary>
     [ObservableProperty] private bool _isLong;
 
     public string Title { get; }
@@ -44,7 +41,7 @@ public sealed partial class Job : ObservableObject
         Tick();
     }
 
-    /// <summary>Neuer Vorgang in <paramref name="owner"/> (alle Seiten zeigen die Liste); <see cref="End"/> nimmt ihn wieder heraus.</summary>
+    /// <summary><see cref="End"/> nimmt ihn wieder heraus.</summary>
     public static Job Start(ObservableCollection<Job> owner, string title, SymbolRegular icon, Action? cancel = null)
     {
         var job = new Job(owner, title, icon, cancel);
@@ -53,7 +50,7 @@ public sealed partial class Job : ObservableObject
         return job;
     }
 
-    /// <summary>Stand setzen: Anteil 0…1, „3 von 12“, was gerade dran ist.</summary>
+    /// <summary><paramref name="value"/> 0…1, <paramref name="count"/> etwa „3 von 12“.</summary>
     public void Update(double value, string count, string now = "")
     {
         Count = count;
@@ -102,7 +99,7 @@ public sealed partial class Job : ObservableObject
         }
     }
 
-    /// <summary>Nur für Bildschirmfotos: als liefe der Vorgang schon <paramref name="since"/>.</summary>
+    /// <summary>Nur für Bildschirmfotos.</summary>
     public static Job Demo(ObservableCollection<Job> owner, string title, SymbolRegular icon, TimeSpan since, double value, string count, string now)
     {
         var job = new Job(owner, title, icon, () => { }, DateTime.Now - since);

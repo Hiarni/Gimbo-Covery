@@ -5,19 +5,16 @@ using GimboCovery.Core.Util;
 
 namespace GimboCovery.Core.Carve;
 
-/// <summary>Ergebnis einer Längenbestimmung: Größe ab Dateianfang, Endung, Struktur bis zum Ende stimmig.</summary>
+/// <summary>Size ab Dateianfang; Complete = Struktur bis zum Ende stimmig.</summary>
 internal sealed record Hit(long Size, string Ext, bool Complete, DateTime? Modified = null);
 
-/// <summary>
-/// Tiefensuche: erkennt Dateien an ihrer Signatur am Anfang eines Sektors und bestimmt die Länge, indem sie die
-/// Struktur des Formats abläuft. Findet nur zusammenhängend gespeicherte Dateien (das ist bei Karten und Sticks die Regel).
-/// </summary>
+/// <summary>Tiefensuche: Signatur am Sektoranfang, Länge aus der Formatstruktur. Findet nur zusammenhängend gespeicherte Dateien.</summary>
 public static partial class Carver
 {
     private const int Chunk = 4 << 20;
     private const int Head = 1024;
 
-    /// <summary>Durchsucht das Gerät (oder nur <paramref name="ranges"/>, z. B. den freien Platz) und meldet Funde an <paramref name="ctx"/>.</summary>
+    /// <summary><paramref name="ranges"/> begrenzt die Suche, z. B. auf den freien Platz.</summary>
     public static void Scan(BlockDevice dev, ScanContext ctx, IReadOnlyList<Extent>? ranges = null)
     {
         var src = new Src(dev);
@@ -96,7 +93,7 @@ public static partial class Carver
 
     private delegate Hit? Probe(Src s, long at);
 
-    /// <summary>Welches Format beginnt hier? Nur billige Prüfungen auf dem Sektoranfang; die Länge bestimmt danach die Probe.</summary>
+    /// <summary>Nur billige Prüfungen am Sektoranfang; die Länge bestimmt danach die Probe.</summary>
     private static Probe? Match(ReadOnlySpan<byte> h)
     {
         if (h.Length < 32) return null;
@@ -165,7 +162,7 @@ public static partial class Carver
     private static DateTime? Plausible(DateTime d) => d.Year >= 1990 && d <= DateTime.Now.AddDays(2) ? d : null;
 }
 
-/// <summary>Liest für die Längenbestimmung mit einem kleinen Puffer, damit viele kleine Zugriffe billig bleiben.</summary>
+/// <summary>Kleiner Lesepuffer, damit viele kleine Zugriffe billig bleiben.</summary>
 internal sealed class Src(BlockDevice dev)
 {
     private readonly byte[] _buf = new byte[1 << 16];

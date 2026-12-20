@@ -3,7 +3,6 @@ using GimboCovery.Core.Model;
 
 namespace GimboCovery.Core.Fs.Fat;
 
-/// <summary>Was FAT und exFAT teilen: DOS-Zeiten, Cluster zu Bereichen, Chance.</summary>
 internal static class FatCommon
 {
     /// <summary>DOS-Datum (hohes Wort) und -Zeit (niedriges Wort); null, wenn unsinnig.</summary>
@@ -17,7 +16,6 @@ internal static class FatCommon
 
     public static string Join(string folder, string name) => folder.Length == 0 ? name : folder + "\\" + name;
 
-    /// <summary>Clusterliste zu zusammenhängenden Byte-Bereichen.</summary>
     public static List<Extent> Extents(IReadOnlyList<uint> clusters, Func<uint, long> offset, long clusterSize)
     {
         var list = new List<Extent>();

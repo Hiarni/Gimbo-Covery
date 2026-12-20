@@ -1,11 +1,6 @@
-; Gimbo Covery - Setup (Inno Setup 6), abgeleitet vom Setup des Gimbo Converters
-; Gebaut im GitHub-Workflow nach "dotnet publish":
-;   iscc /DAppVersion=1.2.1 /DSourceDir=..\publish installer\GimboCovery.iss
-; Ergebnis: setup-out\Gimbo-Covery-Setup.exe (der Workflow benennt sie mit Version um).
-; Die AppId ist fest (für Updates und ein späteres winget-Manifest).
-;
-; Installiert nach "Programme" mit Administratorrechten: Gimbo Covery liest Laufwerke direkt und läuft
-; ohnehin immer als Administrator, darum kann es beim Update seine EXE auch dort selbst austauschen.
+; Gimbo Covery Setup (Inno Setup 6): iscc /DAppVersion=X.Y.Z /DSourceDir=..\publish installer\GimboCovery.iss
+; Nach "Programme" mit Adminrechten: die App läuft immer als Administrator und tauscht beim Update ihre EXE selbst aus.
+; AppId nie ändern (Updates).
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -57,7 +52,7 @@ OutputDir=..\setup-out
 OutputBaseFilename=Gimbo-Covery-Setup
 Compression=lzma2/max
 SolidCompression=yes
-; Läuft Gimbo noch, schließt Setup es über den Restart Manager (Gimbo speichert dabei seine Einstellungen)
+; Restart Manager schließt eine laufende Gimbo Covery (sie speichert dabei ihre Einstellungen)
 CloseApplications=force
 RestartApplications=no
 ShowLanguageDialog=auto
@@ -82,7 +77,7 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-; Reste eines Updates aus dem Programm heraus (AppUpdate.cs: .exe.old/.exe.new, Download im Programmordner)
+; Reste eines Updates aus der App (AppUpdate.cs)
 Type: files; Name: "{app}\{#AppExe}.old"
 Type: files; Name: "{app}\{#AppExe}.new"
 Type: files; Name: "{app}\.gimbo-update-*"

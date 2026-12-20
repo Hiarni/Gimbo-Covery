@@ -66,7 +66,6 @@
             </WrapPanel>
         </DockPanel>
 
-        <!-- Leerzustand -->
         <Border Grid.Row="3" Style="{StaticResource Card}" Visibility="{Binding HasFound, Converter={StaticResource NotVis}}">
             <StackPanel MaxWidth="520" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <ui:SymbolIcon HorizontalAlignment="Center" FontSize="48" Foreground="{DynamicResource Ui.Accent}" Symbol="DocumentSearch24" />
@@ -163,7 +162,6 @@
                 <Run Text="{Binding ShownCount, Mode=OneWay, StringFormat=N0}" /><Run Text="{l:T ' angezeigt · ', ' shown · '}" /><Run Text="{Binding MarkedText, Mode=OneWay}" />
             </TextBlock>
 
-            <!-- Vorschau und Angaben zum gewählten Fund -->
             <Border Grid.Column="2" VerticalAlignment="Top" Padding="18" Style="{StaticResource Card}">
                 <StackPanel>
                     <Border Height="220" Background="{DynamicResource Ui.Accent.Fill}" CornerRadius="6" ClipToBounds="True">

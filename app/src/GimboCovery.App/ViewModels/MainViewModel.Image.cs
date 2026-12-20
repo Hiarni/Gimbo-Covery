@@ -10,7 +10,7 @@ public sealed partial class MainViewModel
 {
     [ObservableProperty] private string _imageResult = "";
 
-    /// <summary>Gewählten Datenträger bzw. Volume Sektor für Sektor in eine Datei kopieren; danach lässt sich aus dem Abbild retten.</summary>
+    /// <summary>Kopiert die Quelle Sektor für Sektor in eine Datei, aus der sich dann retten lässt.</summary>
     [RelayCommand]
     private async Task CreateImage()
     {

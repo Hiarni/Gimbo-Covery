@@ -8,7 +8,7 @@ using GimboCovery.Core.Util;
 
 namespace GimboCovery.App;
 
-/// <summary>Erfundene Laufwerke und Funde für die README-Bilder. Liest kein echtes Laufwerk.</summary>
+/// <summary>Erfundene Laufwerke und Funde für die Bildschirmfotos; liest kein echtes Laufwerk.</summary>
 public sealed class DemoData
 {
     private static BlockDevice None() => throw new InvalidOperationException();
@@ -57,7 +57,6 @@ public sealed class DemoData
         vm.Found[0].Marked = vm.Found[1].Marked = vm.Found[2].Marked = true;
     }
 
-    /// <summary>Kleines Bild mit Verlauf und „Bergen“, damit die Vorschau etwas zeigt.</summary>
     private static byte[] Picture(Color a, Color b)
     {
         var dv = new DrawingVisual();

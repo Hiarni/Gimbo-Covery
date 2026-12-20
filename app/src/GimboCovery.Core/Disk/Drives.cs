@@ -4,7 +4,6 @@ using Microsoft.Win32.SafeHandles;
 
 namespace GimboCovery.Core.Disk;
 
-/// <summary>Ein Datenträger mit seinen Volumes, wie die Startseite sie zeigt.</summary>
 public sealed class DiskInfo
 {
     public int Number { get; init; }
@@ -20,11 +19,10 @@ public sealed class DiskInfo
     public List<VolumeEntry> Volumes { get; } = [];
 }
 
-/// <summary>Volume (Partition) eines Datenträgers, mit oder ohne Laufwerksbuchstaben.</summary>
 public sealed class VolumeEntry
 {
     public required DiskInfo Disk { get; init; }
-    /// <summary>"E:\" oder null (ohne Buchstaben, z. B. verlorene oder formatierte Partition).</summary>
+    /// <summary>"E:\" oder null (ohne Buchstaben).</summary>
     public string? Root { get; init; }
     public string Label { get; init; } = "";
     public FsType Fs { get; init; }
@@ -33,7 +31,7 @@ public sealed class VolumeEntry
     public long Size { get; init; }
     public bool IsSystem { get; init; }
 
-    /// <summary>Nur lesend öffnen: über den Buchstaben (\\.\E:) oder als Ausschnitt des Datenträgers.</summary>
+    /// <summary>Nur lesend: über \\.\E: oder als Ausschnitt des Datenträgers.</summary>
     public BlockDevice Open()
     {
         if (Root is not null) return FileDevice.Open(@"\\.\" + Root[..2]);
@@ -43,7 +41,7 @@ public sealed class VolumeEntry
 
 public static unsafe class Drives
 {
-    /// <summary>Alle Datenträger mit ihren Volumes. Ohne Administratorrechte fehlen Partitionen ohne Buchstaben.</summary>
+    /// <summary>Ohne Administratorrechte fehlen Partitionen ohne Buchstaben.</summary>
     public static List<DiskInfo> List()
     {
         var disks = new List<DiskInfo>();

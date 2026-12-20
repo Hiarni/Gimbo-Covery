@@ -29,16 +29,10 @@ public static class Contrast
 
     public static Color WithAlpha(Color c, double opacity) => Color.FromArgb((byte)Math.Round(255 * Math.Clamp(opacity, 0, 1)), c.R, c.G, c.B);
 
-    /// <summary>
-    /// Dieselbe Farbe, so weit abgedunkelt (heller Grund) bzw. aufgehellt (dunkler Grund), dass sie auf <paramref name="background"/>
-    /// mindestens <paramref name="min"/>:1 erreicht. Der Farbton bleibt erkennbar; ist die Farbe schon kräftig genug, bleibt sie unverändert.
-    /// </summary>
+    /// <summary>Dunkelt bzw. hellt die Farbe nur so weit ab, bis sie auf <paramref name="background"/> <paramref name="min"/>:1 erreicht; der Farbton bleibt erkennbar.</summary>
     public static Color Readable(Color color, Color background, double min) => Readable(color, _ => background, min);
 
-    /// <summary>
-    /// Wie oben, aber der Hintergrund hängt von der Farbe selbst ab (z. B. Chip: Tönung derselben Farbe auf der Karte);
-    /// jede Stufe wird gegen ihren eigenen Hintergrund geprüft.
-    /// </summary>
+    /// <summary>Hintergrund hängt von der Farbe ab (z. B. Chip in eigener Tönung); jede Stufe wird gegen ihren eigenen Hintergrund geprüft.</summary>
     public static Color Readable(Color color, Func<Color, Color> background, double min)
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
@@ -55,32 +49,26 @@ public static class Contrast
 }
 
 /// <summary>
-/// Alle Farben, die vom Design (hell/dunkel) und der Akzentfarbe abhängen, an einer Stelle.
-/// Die Pinsel sind feste Objekte, deren Farbe beim Designwechsel umgestellt wird: wer einen davon hält (Seiten, Listenzeilen,
-/// Ansichtsmodelle, Diagramme), zeigt sofort die neue Farbe, ohne neu gebunden zu werden. Abgeleitete Pinsel (getönte Flächen,
-/// lesbare Schrift auf getönter Fläche) merkt sich die Klasse schwach und rechnet sie beim Wechsel mit um.
-/// Regeln: Textfarben erreichen mindestens 4,5:1 (WCAG AA) gegen Karte, Seitengrund und ihre eigene Tönung;
-/// Flächen- und Symbolfarben mindestens 3:1.
+/// Alle design- und akzentabhängigen Farben. Die Pinsel bleiben dieselben Objekte, nur ihre Farbe wechselt: wer einen hält,
+/// zeigt das neue Design ohne neue Bindung. Text mindestens 4,5:1 gegen Karte, Grund und eigene Tönung, Flächen und Symbole 3:1.
 /// </summary>
 public static class ThemeBrushes
 {
-    // Ungünstigste Unterlagen je Design: heller Seitengrund/Mica (#F3F3F3) bzw. hellere Zeilen und Pillen im Dunklen (#333333).
-    // Karten sind im Hellen fast weiß, im Dunklen #2B2B2B; gegen beide Unterlagen wird gerechnet.
-    /// <summary>Fester Seitengrund im hellen Design (statt Mica, siehe <see cref="AdjustResources"/>).</summary>
+    // Ungünstigste Unterlagen je Design (im Dunklen die helleren Zeilen und Pillen); Karten werden zusätzlich geprüft.
+    /// <summary>Fester Seitengrund im hellen Design statt Mica.</summary>
     public static readonly Color LightGround = Color.FromRgb(0xE9, 0xEC, 0xF0);
     private static readonly Color LightBase = LightGround, LightCard = Colors.White;
     private static readonly Color DarkBase = Color.FromRgb(0x33, 0x33, 0x33), DarkCard = Color.FromRgb(0x2B, 0x2B, 0x2B);
 
-    /// <summary>Mindestkontrast für Text (etwas über 4,5:1, damit Rundung und Untergrund-Schwankungen nicht darunter fallen).</summary>
+    /// <summary>Etwas über 4,5:1 als Puffer für Rundung und schwankenden Untergrund.</summary>
     public const double TextMin = 4.6;
 
-    /// <summary>Mindestkontrast für Symbole, Balken, Ringe (WCAG 1.4.11: 3:1).</summary>
+    /// <summary>WCAG 1.4.11: 3:1 für Symbole, Balken, Ringe.</summary>
     public const double GraphicMin = 3.0;
 
-    /// <summary>Deckkraft der getönten Flächen hinter Text (Chips, Abzeichen), gegen die Textfarben geprüft werden.</summary>
+    /// <summary>Deckkraft der getönten Flächen hinter Text (Chips, Abzeichen).</summary>
     public const double ChipTint = 0.18;
 
-    // Textfarben (hell, dunkel): je Bedeutung ein Ton, der auf Karte und eigener Tönung lesbar ist.
     private static readonly (string Light, string Dark) OkHex = ("#116329", "#56D364");
     private static readonly (string Light, string Dark) WarnHex = ("#7D4E00", "#E3B341");
     private static readonly (string Light, string Dark) ErrHex = ("#B42318", "#FF7B72");
@@ -90,49 +78,46 @@ public static class ThemeBrushes
     private static readonly (string Light, string Dark) OrangeHex = ("#953800", "#FFA657");
     private static readonly (string Light, string Dark) AccentTextHex = ("#006B73", "#6BE6EE");
 
-    // Flächenfarben für Diagramme, Ringe, Balken und Symbolkreise. Index 0 ist die Akzentfarbe der App.
+    // Flächen für Diagramme, Ringe, Balken, Symbolkreise; Index 0 ist die Akzentfarbe der App.
     private static readonly (string Light, string Dark)[] SeriesHex =
     [
-        ("#007C85", "#60CDFF"), // Akzent (Ersatz, falls die App-Ressource fehlt)
-        ("#7C3AED", "#A78BFA"), // Violett
-        ("#B45309", "#FBBF24"), // Bernstein
-        ("#DB2777", "#F472B6"), // Rosa
-        ("#15803D", "#4ADE80"), // Grün
-        ("#0F766E", "#2DD4BF"), // Türkis
-        ("#64748B", "#94A3B8"), // Schiefer
-        ("#DC2626", "#F87171"), // Rot
+        ("#007C85", "#60CDFF"), // Ersatz, falls die Akzent-Ressource fehlt
+        ("#7C3AED", "#A78BFA"),
+        ("#B45309", "#FBBF24"),
+        ("#DB2777", "#F472B6"),
+        ("#15803D", "#4ADE80"),
+        ("#0F766E", "#2DD4BF"),
+        ("#64748B", "#94A3B8"),
+        ("#DC2626", "#F87171"),
     ];
 
     private static SolidColorBrush New() => new(Colors.Gray);
 
-    // Textfarben
     public static readonly SolidColorBrush Ok = New(), Warn = New(), Err = New(), Info = New(), Purple = New(), Neutral = New(), Orange = New(), AccentText = New();
 
-    // Schriftfarben von WPF-UI als feste Pinsel (für Code, der Pinsel speichert, z. B. Listenzeilen)
+    // WPF-UI-Schriftfarben als feste Pinsel für Code, der Pinsel speichert.
     public static readonly SolidColorBrush TextPrimary = New(), TextSecondary = New(), TextTertiary = New();
 
-    // Flächenfarben
     public static readonly SolidColorBrush[] Series = SeriesHex.Select(_ => New()).ToArray();
 
     private static bool _hooked;
     private static int _sinceSweep;
     private static readonly List<(WeakReference<SolidColorBrush> Target, SolidColorBrush Source, Func<Color, Color> Make)> Derived = [];
 
-    /// <summary>Nach dem Umstellen aller Farben (für Steuerelemente, die ihre Formen selbst zeichnen).</summary>
+    /// <summary>Für Steuerelemente, die ihre Formen selbst zeichnen.</summary>
     public static event Action? Changed;
 
     public static bool IsLight =>
         Wpf.Ui.Appearance.ApplicationThemeManager.GetAppTheme() == Wpf.Ui.Appearance.ApplicationTheme.Light;
 
-    /// <summary>Unterlage, gegen die Text geprüft wird (ungünstigster Fall des aktuellen Designs).</summary>
+    /// <summary>Ungünstigste Unterlage für Text im aktuellen Design.</summary>
     public static Color Base => IsLight ? LightBase : DarkBase;
 
-    /// <summary>Kartenfarbe des aktuellen Designs (deckend gerechnet).</summary>
     public static Color Card => IsLight ? LightCard : DarkCard;
 
     static ThemeBrushes() => Refresh();
 
-    /// <summary>Hängt sich (einmal) an den Designwechsel von WPF-UI; danach ist alles aktuell.</summary>
+    /// <summary>Hängt sich einmal an den Designwechsel von WPF-UI.</summary>
     public static void Ensure()
     {
         if (_hooked) return;
@@ -151,13 +136,12 @@ public static class ThemeBrushes
             _ => fallback,
         };
 
-    /// <summary>Textfarbe, die auf Karte, Seitengrund und auf ihrer eigenen Tönung (Chip) mindestens 4,5:1 erreicht.</summary>
+    /// <summary>Textfarbe mit 4,5:1 auch auf ihrer eigenen Tönung (Chip).</summary>
     public static Color TextOn(Color c) => Contrast.Readable(c, x => Contrast.Over(Contrast.WithAlpha(x, ChipTint), Base), TextMin);
 
-    /// <summary>Symbol- oder Flächenfarbe, die auf ihrer eigenen Tönung (Symbolkreis) mindestens 3:1 erreicht.</summary>
+    /// <summary>Symbolfarbe mit 3:1 auf ihrer eigenen Tönung (Symbolkreis).</summary>
     public static Color GraphicOn(Color c) => Contrast.Readable(c, x => Contrast.Over(Contrast.WithAlpha(x, ChipTint), Card), GraphicMin);
 
-    /// <summary>Stellt alle Pinsel auf das aktuelle Design um und meldet den Wechsel.</summary>
     public static void Refresh()
     {
         var light = IsLight;
@@ -192,16 +176,12 @@ public static class ThemeBrushes
         Changed?.Invoke();
     }
 
-    /// <summary>
-    /// Schriftfarbe „tertiär“ von WPF-UI ist im hellen Design zu blass (#72000000 ≈ 3,3:1). Ersatz: mindestens 4,5:1 auf
-    /// Seitengrund, Karten und grauen Pillen; im Dunklen etwas kräftiger als WPF-UI (#87FFFFFF).
-    /// </summary>
+    /// <summary>WPF-UI-Tertiärschrift ist im Hellen zu blass (≈ 3,3:1); Ersatz erreicht 4,5:1 auf Grund, Karten und Pillen.</summary>
     private static Color TertiaryText(bool light) => light ? Color.FromArgb(0xAC, 0, 0, 0) : Color.FromArgb(0x96, 0xFF, 0xFF, 0xFF);
 
     /// <summary>
-    /// Ressourcen von WPF-UI nachbessern: tertiäre Schrift lesbarer, und im hellen Design die Akzentfläche so weit abdunkeln,
-    /// dass weiße Schrift auf Akzentknöpfen mindestens 4,5:1 erreicht (die Windows-Akzentfarbe ist oft zu hell, z. B. #009FAA ≈ 3:1).
-    /// WPF-UI schreibt diese Schlüssel bei jedem Designwechsel neu; diese Methode läuft danach.
+    /// Bessert WPF-UI-Ressourcen nach; muss nach jedem Designwechsel laufen, weil WPF-UI sie neu schreibt. Im Hellen wird die
+    /// Akzentfläche abgedunkelt, bis weiße Schrift 4,5:1 erreicht (Windows-Akzentfarben sind oft zu hell).
     /// </summary>
     private static void AdjustResources(Application app, bool light)
     {
@@ -209,9 +189,8 @@ public static class ThemeBrushes
         tertiary.Freeze();
         app.Resources["TextFillColorTertiaryBrush"] = tertiary;
 
-        // Helles Design mit Kontrast (Gimbo-Oberflaeche.md, Vorbild Converter 3.2.5): WPF-UI legt fast weiße Karten (#B3FFFFFF) mit Rahmen
-        // #0F000000 auf Mica (≈1,05:1), Karten, Felder und Knopfumrisse verschwinden. Dagegen: fester kühler Grauton als Grund, deckend
-        // weiße Karten, sichtbare Rahmen und Trennlinien, kräftigere Schrift.
+        // WPF-UI legt im Hellen fast weiße Karten auf Mica (≈ 1,05:1), Karten, Felder und Umrisse verschwinden;
+        // daher fester Grauton als Grund, deckende Karten, sichtbare Rahmen, kräftigere Schrift.
         foreach (var (key, brush) in LightOverrides)
             if (ReferenceEquals(app.Resources[key], brush)) app.Resources.Remove(key);
         LightOverrides.Clear();
@@ -235,13 +214,13 @@ public static class ThemeBrushes
             Solid("SurfaceStrokeColorDefaultBrush", Color.FromArgb(0x30, 0, 0, 0));
             Solid("TextFillColorPrimaryBrush", Color.FromArgb(0xF5, 0, 0, 0));
             Solid("TextFillColorSecondaryBrush", Color.FromArgb(0xCC, 0, 0, 0));
-            // Eingabefelder und Knöpfe heben sich vom Weiß der Karte ab (WPF-UI: #B3FFFFFF, auf Weiß unsichtbar).
+            // Felder und Knöpfe von WPF-UI wären auf weißer Karte unsichtbar.
             Solid("ControlFillColorDefaultBrush", Color.FromRgb(0xF7, 0xF8, 0xFA));
             Solid("ControlFillColorSecondaryBrush", Color.FromRgb(0xEE, 0xF0, 0xF3));
             Solid("ControlFillColorInputActiveBrush", Colors.White);
             Solid("SubtleFillColorSecondaryBrush", Color.FromArgb(0x10, 0, 0, 0));
             Solid("SubtleFillColorTertiaryBrush", Color.FromArgb(0x0A, 0, 0, 0));
-            // Knopf- und Feldumriss: Verlauf von WPF-UI behalten (unten dunkler), nur doppelt so kräftig.
+            // Umriss-Verlauf von WPF-UI behalten, nur doppelt so kräftig.
             foreach (var key in new[] { "ControlElevationBorderBrush", "TextControlElevationBorderBrush" })
                 if (app.TryFindResource(key) is LinearGradientBrush g)
                 {
@@ -251,7 +230,7 @@ public static class ThemeBrushes
                 }
         }
 
-        // Eigene Akzentflächen vom letzten Mal entfernen, falls WPF-UI sie nicht selbst ersetzt hat (sonst blieben sie im Dunklen stehen).
+        // Eigene Akzentflächen vom letzten Mal entfernen, sonst blieben sie im Dunklen stehen.
         foreach (var (key, brush) in AccentOverrides)
             if (ReferenceEquals(app.Resources[key], brush)) app.Resources.Remove(key);
         AccentOverrides.Clear();
@@ -279,10 +258,7 @@ public static class ThemeBrushes
     private static readonly List<(string Key, Brush Brush)> AccentOverrides = [];
     private static readonly List<(string Key, Brush Brush)> LightOverrides = [];
 
-    /// <summary>
-    /// Pinsel, dessen Farbe aus <paramref name="source"/> berechnet wird und beim Designwechsel neu berechnet wird
-    /// (z. B. getönte Fläche oder lesbare Schrift). Wird nur schwach gehalten.
-    /// </summary>
+    /// <summary>Pinsel aus <paramref name="source"/>, beim Designwechsel neu berechnet; schwach gehalten, außerhalb des UI-Threads fest.</summary>
     public static SolidColorBrush Derive(Brush? source, Func<Color, Color> make)
     {
         var src = source as SolidColorBrush ?? new SolidColorBrush(Colors.Gray);
@@ -304,14 +280,13 @@ public static class ThemeBrushes
         return b;
     }
 
-    /// <summary>Gleiche Farbe mit geringerer Deckkraft (getönter Grund), folgt dem Design.</summary>
     public static SolidColorBrush Tint(Brush? source, double opacity) => Derive(source, c => Contrast.WithAlpha(c, opacity));
 
-    /// <summary>Schrift in der Farbe von <paramref name="source"/>, auf deren Tönung (Deckkraft <paramref name="tint"/>) mindestens 4,5:1.</summary>
+    /// <summary>Schrift mit 4,5:1 auf der eigenen Tönung.</summary>
     public static SolidColorBrush ReadableText(Brush? source, double tint) =>
         Derive(source, c => Contrast.Readable(c, Contrast.Over(Contrast.WithAlpha(c, tint), Base), TextMin));
 
-    /// <summary>Symbol in der Farbe von <paramref name="source"/>, auf deren Tönung mindestens 3:1.</summary>
+    /// <summary>Symbol mit 3:1 auf der eigenen Tönung.</summary>
     public static SolidColorBrush ReadableGraphic(Brush? source, double tint) =>
         Derive(source, c => Contrast.Readable(c, Contrast.Over(Contrast.WithAlpha(c, tint), Card), GraphicMin));
 }

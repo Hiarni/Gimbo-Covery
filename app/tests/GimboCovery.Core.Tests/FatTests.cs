@@ -28,9 +28,6 @@ public class FatTests
         return ms.ToArray();
     }
 
-    // ---------- FAT ----------
-
-    /// <summary>Kleines FAT16- oder FAT32-Abbild mit 512-Byte-Clustern.</summary>
     private sealed class FatImage
     {
         public readonly byte[] D = new byte[4096 * 512];
@@ -209,8 +206,6 @@ public class FatTests
         Assert.Throws<OperationCanceledException>(() => FatScanner.Scan(new MemoryDevice(img.D), new ScanContext(_ => { }, cts.Token)));
     }
 
-    // ---------- exFAT ----------
-
     /// <summary>exFAT mit 512-Byte-Clustern: FAT ab Sektor 24, Clusterbereich ab Sektor 64, Belegung in Cluster 2, Wurzel in Cluster 4.</summary>
     private sealed class ExFatImage
     {
@@ -326,8 +321,6 @@ public class FatTests
         Assert.True(IsFree(10));
         Assert.True(IsFree(31));
     }
-
-    // ---------- echte Abbilder (nur lokal, GIMBO_TEST_IMAGES) ----------
 
     [SkippableTheory]
     [InlineData("fat32.vhd")]

@@ -24,7 +24,7 @@ public static class Recoverer
                 var path = TargetPath(target, f);
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 path = Unique(path);
-                // erst unter .part schreiben: bricht das Programm mittendrin ab (Beenden, Absturz), sieht nichts Halbes wie gerettet aus
+                // erst unter .part schreiben: bei Abbruch oder Absturz sieht nichts Halbes wie gerettet aus
                 part = path + ".part";
                 long written = 0;
                 using (var src = f.Open())
@@ -63,7 +63,7 @@ public static class Recoverer
         return new RecoverResult(saved, failed, bytes, errors);
     }
 
-    /// <summary>Zielpfad; Namen kommen von einem fremden Datenträger und werden darum bereinigt (kein „..“, keine verbotenen Zeichen).</summary>
+    /// <summary>Namen kommen von einem fremden Datenträger: bereinigen (kein „..“, keine verbotenen Zeichen).</summary>
     public static string TargetPath(string target, FoundFile f)
     {
         var parts = new List<string> { OriginFolder(f) };

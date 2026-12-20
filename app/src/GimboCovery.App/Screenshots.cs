@@ -7,7 +7,7 @@ using GimboCovery.Core.Util;
 
 namespace GimboCovery.App;
 
-/// <summary>Bildschirmfoto-Modus: alle Seiten dunkel und hell als PNG (README, CI), dann Ende.</summary>
+/// <summary>Alle Seiten dunkel und hell als PNG, dann Ende.</summary>
 public static class Screenshots
 {
     public static async Task RunAsync(MainWindow window, string folder)
@@ -17,7 +17,7 @@ public static class Screenshots
             var vm = App.Vm;
             App.Demo!.Fill(vm);
             vm.UpdateText = L.T("Aktuell.", "Up to date.");
-            // Prüfen auf abgeschnittene Texte: GIMBO_SHOT_SIZE=1000x640 (kleinste Fenstergröße)
+            // GIMBO_SHOT_SIZE=1000x640 (kleinste Fenstergröße) zeigt abgeschnittene Texte
             if (Environment.GetEnvironmentVariable("GIMBO_SHOT_SIZE")?.Split('x') is [var sw, var sh] && double.TryParse(sw, out var ww) && double.TryParse(sh, out var hh))
                 (window.Width, window.Height) = (ww, hh);
 
@@ -65,7 +65,7 @@ public static class Screenshots
         Application.Current.Shutdown();
     }
 
-    // feste Zeit für Animationen, dann warten, bis WPF alles aufgebaut und gezeichnet hat (die Funde-Seite braucht beim ersten Öffnen länger)
+    // feste Zeit für Animationen, dann warten, bis WPF fertig gezeichnet hat (die Funde-Seite braucht beim ersten Mal länger)
     private static async Task Settle()
     {
         await Task.Delay(600);
@@ -94,10 +94,7 @@ public static class Screenshots
         enc.Save(fs);
     }
 
-    /// <summary>
-    /// Kontrastprüfung je Bild: jeder sichtbare, aktive Text gegen die nächste deckende Fläche dahinter. Unter 3 : 1 landet er in
-    /// KONTRAST.txt (z. B. schwarzer Text im dunklen Design, weil ein Element die Schriftfarbe nicht aus dem Design erbt).
-    /// </summary>
+    /// <summary>Sichtbarer Text unter 3:1 gegen die deckende Fläche dahinter landet in KONTRAST.txt.</summary>
     private static void CheckContrast(FrameworkElement root, string folder, string name, Brush windowBg)
     {
         var bad = new List<string>();
@@ -121,17 +118,14 @@ public static class Screenshots
         tb.Inlines.Count == 0 ? [(tb.Text, tb.Foreground)]
             : tb.Inlines.OfType<System.Windows.Documents.Run>().Select(r => (r.Text, r.Foreground));
 
-    /// <summary>
-    /// Sichtbare Farbe hinter einem Element: alle Flächen der Eltern (halbtransparente Karten eingeschlossen) über dem
-    /// Seitengrund gemischt. Verläufe, Bilder und abgeblendete Teile: null (nicht prüfbar).
-    /// </summary>
+    /// <summary>Flächen der Eltern über dem Seitengrund gemischt; null bei Verlauf, Bild oder Abblendung (nicht prüfbar).</summary>
     private static Color? Behind(DependencyObject d, Brush windowBg)
     {
         var layers = new List<(Color C, double A)>();
         for (var p = VisualTreeHelper.GetParent(d); p is not null and not Window; p = VisualTreeHelper.GetParent(p))
         {
             if (p is UIElement { Opacity: < 0.9 }) return null;
-            // nur Border und Panel malen ihre Fläche selbst; Control.Background malt erst die Vorlage (ihr Border steht im Baum)
+            // nur Border und Panel malen selbst; Control.Background malt erst der Border der Vorlage
             var b = p switch { System.Windows.Controls.Border x => x.Background, System.Windows.Controls.Panel x => x.Background, _ => null };
             if (b is null) continue;
             if (b is not SolidColorBrush sb) return null;

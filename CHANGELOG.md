@@ -6,30 +6,28 @@
 
 # Änderungen
 
-**Alle Neuerungen in Gimbo Covery, die neueste Version zuerst.**
-
 [Download](../../releases/latest) · [README](README.md)
 
 </div>
 
 ## 1.2.1
 
-- Neues Symbol: der Rettungsring ohne das kleine G, wie auf der Gimbo-Website
+- Symbol ohne das kleine G
 
 ## 1.2.0
 
-- Changelog im Programm: unter Einstellungen → Allgemein jede Version zum Aufklappen, auch ohne Internet
-- Findet Gimbo Covery ein Update, steht darunter, was neu ist
+- Changelog im Programm (Einstellungen → Allgemein)
+- Beim Update steht, was neu ist
 
 ## 1.1.0
 
-- Updates sind jetzt signiert: Gimbo Covery installiert ein Update nur, wenn seine Prüfsumme mit dem Gimbo-Schlüssel unterschrieben ist. Ein übernommenes GitHub-Konto allein kann so kein falsches Update mehr verteilen
+- Updates sind signiert: installiert wird nur ein Update mit gültiger Gimbo-Signatur
 
 ## 1.0.0
 
-- Erste Version: gelöschte Dateien von Festplatten, USB-Sticks und Speicherkarten zurückholen
-- Schnellsuche mit Namen und Ordnern auf NTFS, FAT12/16/32 und exFAT, dazu Windows-Papierkorb und Schattenkopien
-- Tiefensuche für formatierte oder beschädigte Laufwerke: fast 50 Dateitypen (Fotos, RAW, Videos, Musik, Dokumente, Archive)
-- Android über USB-Kabel oder WLAN: Papierkorb, Vorschaubilder und Medien von WhatsApp und Telegram
-- Laufwerk als Abbild sichern und danach im Abbild suchen; fertige Abbilder öffnen
-- Funde mit Zustand, Filter, Vorschau und Rettung auf ein anderes Laufwerk, ohne etwas zu überschreiben
+- Erste Version
+- Schnellsuche mit Namen auf NTFS, FAT und exFAT, dazu Papierkorb und Schattenkopien
+- Tiefensuche für fast 50 Dateitypen
+- Android über USB oder WLAN
+- Laufwerk als Abbild sichern und durchsuchen
+- Retten auf ein anderes Laufwerk, ohne etwas zu überschreiben

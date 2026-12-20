@@ -61,8 +61,6 @@ public sealed partial class MainViewModel
         foreach (var p in also) OnPropertyChanged(p);
     }
 
-    // ---------- Daten und Info ----------
-
     public string VersionText => "Gimbo Covery " + App.VersionText;
 
     [RelayCommand]
@@ -89,7 +87,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task RestoreSettings()
     {
-        // der Neustart danach bräche laufendes Speichern oder Umbenennen mittendrin ab
+        // der Neustart danach bräche laufende Vorgänge ab
         if (Waiting()) return;
         var dlg = new Microsoft.Win32.OpenFileDialog { Title = L.T("Einstellungen wiederherstellen", "Restore settings"), Filter = "JSON|*.json" };
         if (dlg.ShowDialog() != true) return;
@@ -124,8 +122,6 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private static void OpenProject() => Process.Start(new ProcessStartInfo("https://github.com/Hiarni/Gimbo-Covery") { UseShellExecute = true });
 
-    // ---------- Update ----------
-
     [ObservableProperty]
     private string _updateText = "";
 
@@ -135,24 +131,22 @@ public sealed partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(UpdateNewsTitle), nameof(UpdateNews), nameof(HasUpdateNews))]
     private bool _updateReady;
 
-    /// <summary>Neuerungen des gefundenen Updates (aus seinen Release-Notizen), wie in Gimbo Wall.</summary>
     public string UpdateNewsTitle => L.T("Das ist neu", "Release highlights") + " · v" + _release?.VersionText;
     public string UpdateNews => string.Join("\n", (_release?.News ?? []).Select(n => "✓  " + n));
     public bool HasUpdateNews => UpdateReady && _release?.News is { Length: > 0 };
 
-    /// <summary>Im Hintergrund, beim Start und stündlich: alle 6 Stunden suchen, je nach Einstellung.</summary>
+    /// <summary>Beim Start und stündlich aufgerufen; sucht höchstens alle 6 Stunden.</summary>
     public async Task CheckUpdateAutoAsync()
     {
         if (App.Demo is not null || Settings.Updates == UpdateMode.Manual) return;
         if (DateTime.Now - Settings.LastUpdateCheck >= TimeSpan.FromHours(6)) await CheckUpdate();
-        // stündlich: ein gefundenes Update, das wegen eines Vorgangs oder Dialogs warten musste, jetzt einspielen
+        // auch ein Update einspielen, das auf einen Vorgang oder Dialog warten musste
         InstallIfAutomatic();
     }
 
-    /// <summary>Automatisch: einspielen, sobald nichts umgewandelt wird (sonst nach dem Umwandeln).</summary>
     public void InstallIfAutomatic()
     {
-        // nicht, solange ein Dialog offen ist oder Funde da sind: der Neustart verwürfe, was dort wartet
+        // nicht bei offenem Dialog, laufendem Vorgang oder Funden: der Neustart verwürfe sie
         if (Settings.Updates == UpdateMode.Automatic && UpdateReady && _release?.Signed == true && Jobs.Count == 0 && Found.Count == 0 && !_installing
             && System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().All(w => w == System.Windows.Application.Current.MainWindow || !w.IsVisible))
             _ = InstallUpdate();

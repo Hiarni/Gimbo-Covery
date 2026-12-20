@@ -3,7 +3,6 @@ using System.Windows.Media;
 
 namespace GimboCovery.App.Controls;
 
-/// <summary>Farbton eines Bausteins: Akzent der App, Status (ok, Info, Warnung, Fehler), neutral oder eine Zusatzfarbe.</summary>
 public enum UiTone
 {
     Accent,
@@ -17,12 +16,8 @@ public enum UiTone
 }
 
 /// <summary>
-/// Farben der Ui-Bausteine als Anwendungs-Ressourcen, passend zum hellen oder dunklen Design und zur Akzentfarbe.
-/// Schlüssel je Ton: „Ui.{Ton}“ (Text und Symbol), „Ui.{Ton}.Fill“ (getönter Grund), „Ui.{Ton}.Stroke“ (Rahmen).
-/// Text in „Ui.{Ton}“ erreicht auf Karte, Seitengrund und auf „Ui.{Ton}.Fill“ mindestens 4,5:1 (siehe <see cref="ThemeBrushes"/>).
-/// Dazu „Ui.Overlay“ (Fläche über dem Inhalt, z. B. beim Hineinziehen) und „Ui.OverlayText“.
-/// In XAML über {DynamicResource Ui.Ok} usw., im Code über SetResourceReference; beim Designwechsel stellt
-/// <see cref="Apply"/> die Pinsel neu ein, alles mit DynamicResource zieht nach.
+/// Farben der Ui-Bausteine als Anwendungs-Ressourcen: „Ui.{Ton}“ (Text, Symbol), „.Fill“ (getönter Grund), „.Stroke“ (Rahmen).
+/// Nur per DynamicResource bzw. SetResourceReference nutzen, sonst zieht der Designwechsel nicht nach.
 /// </summary>
 public static class UiTheme
 {
@@ -32,10 +27,8 @@ public static class UiTheme
 
     public static string StrokeKey(UiTone tone) => "Ui." + tone + ".Stroke";
 
-    /// <summary>Legt die Pinsel an (einmal) und hält sie beim Wechsel von Design oder Akzentfarbe aktuell.</summary>
     public static void Ensure() => ThemeBrushes.Ensure();
 
-    /// <summary>Textfarbe des Tons im aktuellen Design.</summary>
     public static Color ToneColor(UiTone tone) => tone switch
     {
         UiTone.Accent => ThemeBrushes.AccentText.Color,
@@ -55,12 +48,12 @@ public static class UiTheme
         return b;
     }
 
-    /// <summary>Von <see cref="ThemeBrushes.Refresh"/> aufgerufen, nachdem die Grundfarben umgestellt sind.</summary>
+    /// <summary>Erst nach den Grundfarben in <see cref="ThemeBrushes.Refresh"/> aufrufen.</summary>
     internal static void Apply()
     {
         if (Application.Current is not { } app) return;
         var light = ThemeBrushes.IsLight;
-        // Getönter Grund: im Hellen etwas kräftiger (sonst kaum vom Weiß der Karte zu unterscheiden), Rahmen deutlich sichtbar.
+        // Im Hellen kräftiger getönt, sonst kaum vom Weiß der Karte zu unterscheiden.
         var fill = (byte)Math.Round(255 * (light ? 0.13 : 0.16));
         var stroke = light ? (byte)0x66 : (byte)0x5C;
         foreach (var tone in Enum.GetValues<UiTone>())
@@ -70,12 +63,11 @@ public static class UiTheme
             app.Resources[FillKey(tone)] = Brush(c, fill);
             app.Resources[StrokeKey(tone)] = Brush(c, stroke);
         }
-        // Roter Knopf („Abbrechen“): WPF-UI nimmt für Appearance="Danger" #F44336, weiße Schrift darauf nur 3,7:1.
-        // Windows-Rot #C42B1C erreicht 5,7:1, beim Darüberfahren/Drücken etwas heller bzw. dunkler (weiterhin über 4,5:1).
+        // WPF-UI-Danger (#F44336) gibt weißer Schrift nur 3,7:1; Windows-Rot erreicht 5,7:1, alle Stufen über 4,5:1.
         app.Resources["Ui.DangerButton"] = Brush(Color.FromRgb(0xC4, 0x2B, 0x1C), 0xFF);
         app.Resources["Ui.DangerButtonHover"] = Brush(Color.FromRgb(0xB7, 0x28, 0x1A), 0xFF);
         app.Resources["Ui.DangerButtonPressed"] = Brush(Color.FromRgb(0xA4, 0x24, 0x18), 0xFF);
-        // Fenstergrund über Mica: im Hellen ein fester, kühler Grauton, damit die weißen Karten sich abheben; im Dunklen bleibt Mica sichtbar.
+        // Im Hellen fester Grund, damit weiße Karten sich abheben; im Dunklen bleibt Mica sichtbar.
         app.Resources["Ui.WindowGround"] = light ? Brush(ThemeBrushes.LightGround, 0xFF) : Brush(Colors.Transparent, 0);
         app.Resources["Ui.Overlay"] = Brush(light ? Color.FromRgb(0xF7, 0xF9, 0xFB) : Color.FromRgb(0x1B, 0x1F, 0x27), 0xE6);
         app.Resources["Ui.OverlayText"] = Brush(light ? Color.FromRgb(0x1F, 0x23, 0x28) : Color.FromRgb(0xF0, 0xF3, 0xF6), 0xFF);

@@ -2,10 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace GimboCovery.Core.Util;
 
-/// <summary>
-/// Der Changelog ist ins Programm eingebaut, damit jede Version offline lesbar bleibt (auf GitHub bleibt nur das neueste Release).
-/// Dazu die Hauptpunkte eines neuen Releases aus seinen Notizen. Wie Gimbo Wall (Services/ChangelogNotes.cs, ReleaseNotes.cs).
-/// </summary>
+/// <summary>Eingebauter Changelog, damit jede Version offline lesbar bleibt (auf GitHub bleibt nur das neueste Release).</summary>
 public static partial class Changelog
 {
     public sealed record Entry(string Version, string[] Points, string[] Fixes);
@@ -66,7 +63,7 @@ public static partial class Changelog
         return [.. list.Distinct().Take(4)];
     }
 
-    /// <summary>Markdown für die Anzeige entfernen: Links, fett, Code.</summary>
+    /// <summary>Entfernt Links, Fett und Code.</summary>
     public static string Clean(string line) =>
         Link().Replace(line, "$1").Replace("**", "").Replace("__", "").Replace("`", "").Trim().TrimEnd(':').TrimEnd();
 

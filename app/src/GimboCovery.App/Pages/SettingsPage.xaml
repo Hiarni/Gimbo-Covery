@@ -14,7 +14,6 @@
             <Setter Property="DisplayMemberPath" Value="Label" />
             <Setter Property="SelectedValuePath" Value="Value" />
         </Style>
-        <!-- Kopfzeilen des Changelogs zum Auf- und Zuklappen (wie Gimbo Wall) -->
         <Style x:Key="ChangelogHeaderButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -81,7 +80,6 @@
                                 </StackPanel>
                             </c:SettingCard>
                         </c:SettingGroup>
-                        <!-- Neuerungen des Updates in einer Akzent-Karte (wie Gimbo Wall) -->
                         <Border Margin="0,8,0,0" Padding="16,12" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Visibility="{Binding HasUpdateNews, Converter={StaticResource Vis}}">
                             <StackPanel>
                                 <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Text="{Binding UpdateNewsTitle}" TextWrapping="Wrap" />
@@ -90,7 +88,7 @@
                         </Border>
                         <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Änderungen', 'Changelog'}" />
                         <Border Padding="12,8" Style="{StaticResource Card}">
-                            <!-- füllt BuildChangelog aus dem eingebauten Changelog -->
+                            <!-- füllt BuildChangelog -->
                             <StackPanel x:Name="ChangelogPanel" />
                         </Border>
                     </StackPanel>

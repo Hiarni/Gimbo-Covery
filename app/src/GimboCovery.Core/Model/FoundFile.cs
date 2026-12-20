@@ -1,25 +1,21 @@
 namespace GimboCovery.Core.Model;
 
-/// <summary>Woher ein Fund stammt.</summary>
 public enum Origin
 {
-    /// <summary>Gelöscht, aber im Dateisystem noch verzeichnet (mit Namen und Ordner).</summary>
+    /// <summary>Im Dateisystem noch verzeichnet, mit Namen und Ordner.</summary>
     Deleted,
-    /// <summary>Tiefensuche: an der Dateisignatur erkannt, ohne Originalnamen.</summary>
+    /// <summary>An der Signatur erkannt, ohne Originalnamen.</summary>
     DeepScan,
-    /// <summary>Im Papierkorb von Windows.</summary>
     RecycleBin,
-    /// <summary>Ältere Fassung oder gelöschte Datei aus einer Schattenkopie (Wiederherstellungspunkt, Dateiversion).</summary>
+    /// <summary>Ältere Fassung oder gelöschte Datei.</summary>
     ShadowCopy,
-    /// <summary>Vom Android-Handy über ADB.</summary>
     Phone,
 }
 
-/// <summary>Wie gut die Rettung aussieht.</summary>
 public enum Chance
 {
     Unknown,
-    /// <summary>Alle Daten noch da (Bereiche frei, Prüfung bestanden).</summary>
+    /// <summary>Bereiche frei, Prüfung bestanden.</summary>
     Good,
     /// <summary>Teile schon überschrieben.</summary>
     Partial,
@@ -27,7 +23,6 @@ public enum Chance
     Poor,
 }
 
-/// <summary>Ein gefundenes Stück, das sich retten lässt.</summary>
 public sealed class FoundFile
 {
     public required string Name { get; init; }
@@ -41,12 +36,12 @@ public sealed class FoundFile
     public Chance Chance { get; set; }
     /// <summary>Kurzer Zusatz, z. B. „Vorschaubild“ oder „Stand vom 3. Dezember“.</summary>
     public string Note { get; init; } = "";
-    /// <summary>Öffnet den Inhalt nur lesend (für Vorschau und Retten); jeder Aufruf liefert einen neuen Stream.</summary>
+    /// <summary>Nur lesend; jeder Aufruf liefert einen neuen Stream.</summary>
     public required Func<Stream> Open { get; init; }
 
     public string Extension => Path.GetExtension(Name).TrimStart('.').ToLowerInvariant();
     private FileKind? _kind;
-    /// <summary>Einmal bestimmt und gemerkt (Zähler und Filter fragen bei jedem Durchlauf).</summary>
+    /// <summary>Gemerkt, weil Zähler und Filter bei jedem Durchlauf fragen.</summary>
     public FileKind Kind => _kind ??= FileTypes.KindOf(Extension);
     public string FullPath => Folder.Length == 0 ? Name : Folder + "\\" + Name;
 }

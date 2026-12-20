@@ -18,7 +18,7 @@ public partial class MainWindow : FluentWindow
         DataContext = App.Vm;
         if (App.Offscreen)
         {
-            // Prüfbilder ohne sichtbares Fenster: weit außerhalb, ohne Fokus und Taskleiste; Mica gibt es dort nicht.
+            // Prüfbilder ohne sichtbares Fenster; Mica gibt es dort nicht.
             WindowStartupLocation = WindowStartupLocation.Manual;
             Left = -32000;
             Top = -32000;
@@ -30,12 +30,11 @@ public partial class MainWindow : FluentWindow
             RestorePlace(App.Vm.Settings.Window);
         }
         if (App.Demo is not null) WindowBackdropType = WindowBackdropType.None;
-        // Startseite nicht speichern: immer die Laufwerke (Gimbo-Oberflaeche.md).
+        // Startseite ist immer die Laufwerksseite, nicht die zuletzt offene.
         Loaded += (_, _) =>
         {
             RootNavigation.Navigate(typeof(DrivesPage));
             if (App.Demo is not null) return;
-            // Seitenleiste offen oder zu wie beim letzten Mal (wie Gimbo Converter)
             RootNavigation.IsPaneOpen = App.Vm.Settings.SidebarOpen;
             RootNavigation.PaneOpened += (_, _) => RememberSidebar(true);
             RootNavigation.PaneClosed += (_, _) => RememberSidebar(false);
@@ -74,7 +73,7 @@ public partial class MainWindow : FluentWindow
             Close();
             return;
         }
-        // nie gezeigt (Start im Infobereich): Left/Top sind NaN, das ließe sich nicht als JSON speichern
+        // nie gezeigt (Start im Infobereich): Left/Top sind NaN und nicht als JSON speicherbar
         if (App.Demo is null && IsLoaded) App.Vm.Settings.Window = CurrentPlace();
     }
 
@@ -108,7 +107,7 @@ public partial class MainWindow : FluentWindow
         if (p.Maximized) WindowState = WindowState.Maximized;
     }
 
-    /// <summary>Ursprüngliche Größe, mittig auf dem Arbeitsbereich, nicht maximiert (Karte „Fenstergröße“).</summary>
+    /// <summary>Ursprüngliche Größe, mittig, nicht maximiert.</summary>
     public void ResetPlace()
     {
         WindowState = WindowState.Normal;

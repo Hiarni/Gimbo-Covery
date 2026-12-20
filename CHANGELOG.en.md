@@ -6,30 +6,28 @@
 
 # Changelog
 
-**All changes in Gimbo Covery, newest version first.**
-
 [Download](../../releases/latest) · [README](README.en.md)
 
 </div>
 
 ## 1.2.1
 
-- New icon: the lifebuoy without the small G, as on the Gimbo website
+- Icon without the small G
 
 ## 1.2.0
 
-- Changelog built in: every version to unfold under Settings → General, even offline
-- When Gimbo Covery finds an update, it shows what is new
+- Changelog built in (Settings → General)
+- Updates show what is new
 
 ## 1.1.0
 
-- Updates are now signed: Gimbo Covery installs an update only if its checksum is signed with the Gimbo key. A taken-over GitHub account alone can no longer push a fake update
+- Updates are signed: only an update with a valid Gimbo signature is installed
 
 ## 1.0.0
 
-- First version: brings back deleted files from hard disks, USB sticks and memory cards
-- Quick scan with names and folders on NTFS, FAT12/16/32 and exFAT, plus Windows recycle bin and shadow copies
-- Deep scan for formatted or damaged drives: almost 50 file types (photos, RAW, videos, music, documents, archives)
-- Android via USB cable or Wi-Fi: recycle bin, thumbnails and WhatsApp and Telegram media
-- Save a drive as an image and scan the image afterwards; open existing images
-- Found files with condition, filters, preview and recovery onto another drive, without overwriting anything
+- First version
+- Quick scan with names on NTFS, FAT and exFAT, plus recycle bin and shadow copies
+- Deep scan for almost 50 file types
+- Android via USB or Wi-Fi
+- Save a drive as an image and scan it
+- Recover onto another drive without overwriting anything

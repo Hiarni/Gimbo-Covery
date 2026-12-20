@@ -4,13 +4,10 @@ namespace GimboCovery.Core.Disk;
 
 public sealed record ImageResult(long Bytes, long BadBytes, TimeSpan Duration);
 
-/// <summary>Laufwerk Sektor für Sektor in eine Abbilddatei kopieren, damit ein sterbendes Laufwerk nur einmal gelesen wird.</summary>
+/// <summary>Abbild anlegen, damit ein sterbendes Laufwerk nur einmal gelesen wird.</summary>
 public static class Imager
 {
-    /// <summary>
-    /// Unlesbare Stellen kommen als Nullen (macht <see cref="FileDevice"/>). Bei Abbruch bleibt die halbe Datei liegen;
-    /// ein neuer Lauf beginnt von vorn. Das Ziel darf nicht auf dem Quellgerät liegen (prüft der Aufrufer).
-    /// </summary>
+    /// <summary>Unlesbares wird zu Nullen; bei Abbruch bleibt die halbe Datei liegen. Ziel nicht auf dem Quellgerät (prüft der Aufrufer).</summary>
     public static ImageResult Copy(BlockDevice src, string targetFile, IProgress<(long Done, long Total, long Bad)>? p, CancellationToken ct)
     {
         var sw = Stopwatch.StartNew();

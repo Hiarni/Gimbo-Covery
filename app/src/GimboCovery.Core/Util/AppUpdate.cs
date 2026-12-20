@@ -7,21 +7,21 @@ using System.Text.RegularExpressions;
 
 namespace GimboCovery.Core.Util;
 
-/// <param name="Signed">Die Prüfsumme ist mit dem Gimbo-Schlüssel signiert; nur dann wird installiert.</param>
-/// <param name="News">Hauptpunkte aus den Release-Notizen in der eingestellten Sprache.</param>
+/// <param name="Signed">Prüfsumme mit dem Gimbo-Schlüssel signiert; nur dann wird installiert.</param>
+/// <param name="News">Hauptpunkte der Release-Notizen in der eingestellten Sprache.</param>
 public sealed record AppRelease(Version Version, Uri ZipUrl, string? Sha256 = null, bool Signed = false, string[]? News = null)
 {
     public string VersionText => Version.ToString(3);
 }
 
-/// <summary>Update aus den GitHub-Releases: ZIP laden, Prüfsumme und Version prüfen, EXE tauschen (aus Gimbo Converter, gekürzt).</summary>
+/// <summary>Update aus den GitHub-Releases: ZIP laden, Signatur, Prüfsumme und Version prüfen, EXE tauschen.</summary>
 public static partial class AppUpdate
 {
     public const string Repo = "Hiarni/Gimbo-Covery";
     public const string ExeName = "Gimbo Covery.exe";
     public static readonly Uri LatestUrl = new($"https://api.github.com/repos/{Repo}/releases/latest");
 
-    /// <summary>Öffentlicher Gimbo-Release-Schlüssel (ECDSA P-256), derselbe für alle Gimbo-Apps; der private bleibt am PC des Entwicklers.</summary>
+    /// <summary>ECDSA P-256, derselbe für alle Gimbo-Apps.</summary>
     public const string ReleasePublicKey =
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY17IkfehibhVpfmGC4h0kt1b6QXaCzVynZzdr0Ibz7iSvvnkT+8VSGMuR5zUBccxXTsyIMCxtP+lw90BXVDVWg==";
 
@@ -79,10 +79,7 @@ public static partial class AppUpdate
         return null;
     }
 
-    /// <summary>
-    /// Die Release-Notizen enden mit einem unsichtbaren Block, je Paket „&lt;Name&gt; &lt;Signatur base64&gt;“,
-    /// signiert über „&lt;Name&gt;\n&lt;sha256 klein&gt;“ (Werkzeug GitHub-Tools\release-signing, wie Gimbo Wall).
-    /// </summary>
+    /// <summary>Unsichtbarer Block am Ende der Release-Notizen, je Paket „&lt;Name&gt; &lt;Signatur base64&gt;“, signiert über „&lt;Name&gt;\n&lt;sha256 klein&gt;“.</summary>
     internal static bool IsSigned(string? notes, string assetName, string sha256, string publicKey)
     {
         if (string.IsNullOrEmpty(notes)) return false;
@@ -114,7 +111,7 @@ public static partial class AppUpdate
         }
     }
 
-    /// <summary>Lädt das Update und legt die neue EXE als „…exe.new“ neben die laufende. Nichts wird ersetzt, wenn etwas nicht stimmt.</summary>
+    /// <summary>Legt die neue EXE als „…exe.new“ neben die laufende; stimmt etwas nicht, wird nichts ersetzt.</summary>
     public static async Task<string> PrepareAsync(HttpClient http, AppRelease release, string exePath, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         // ohne Gimbo-Signatur nichts laden: ein übernommenes GitHub-Konto allein darf kein Update verteilen können
@@ -179,7 +176,7 @@ public static partial class AppUpdate
         }
     }
 
-    /// <summary>Tauscht die laufende EXE gegen die neue (Windows erlaubt das Umbenennen einer laufenden EXE).</summary>
+    /// <summary>Windows erlaubt das Umbenennen einer laufenden EXE.</summary>
     public static void Swap(string exePath, string newExe)
     {
         var old = exePath + ".old";

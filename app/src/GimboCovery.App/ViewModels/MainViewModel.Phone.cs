@@ -16,7 +16,6 @@ public sealed partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(PhoneReady))]
     private PhoneDevice? _phone;
 
-    /// <summary>adb.exe, wenn vorhanden.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAdb), nameof(NoAdb), nameof(AdbText))]
     private string? _adbPath;

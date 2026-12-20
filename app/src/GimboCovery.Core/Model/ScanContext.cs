@@ -1,6 +1,6 @@
 namespace GimboCovery.Core.Model;
 
-/// <summary>Was eine Suche braucht: wohin Funde gehen, Fortschritt, Abbruch. Funde und Fortschritt kommen aus dem Suchthread.</summary>
+/// <summary>Funde und Fortschritt kommen aus dem Suchthread.</summary>
 public sealed class ScanContext(Action<FoundFile> found, CancellationToken token = default, Action<double, string>? progress = null)
 {
     private long _count;

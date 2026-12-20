@@ -1,6 +1,6 @@
 namespace GimboCovery.Core.Util;
 
-/// <summary>Zeiten zu einem laufenden Vorgang: vergangen, Rest (aus dem erledigten Anteil) und voraussichtliches Ende als Uhrzeit.</summary>
+/// <summary>Restzeit aus dem erledigten Anteil.</summary>
 public sealed class Eta(DateTime? start = null)
 {
     public DateTime Start { get; } = start ?? DateTime.Now;
