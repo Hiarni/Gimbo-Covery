@@ -42,6 +42,15 @@ public class SafetyTests
         }
     }
 
+    [Theory]
+    [InlineData(21, true)] // nicht bereit
+    [InlineData(433, true)] // Gerät existiert nicht
+    [InlineData(1167, true)] // Gerät nicht angeschlossen
+    [InlineData(23, false)] // CRC-Fehler: defekter Sektor
+    [InlineData(1117, false)] // E/A-Gerätefehler
+    public void Unplugged_drive_is_not_a_bad_sector(int win32, bool gone) =>
+        Assert.Equal(gone, Disk.FileDevice.Gone(new IOException("x", unchecked((int)0x80070000) | win32)));
+
     [Fact]
     public void Prune_keeps_only_current_version()
     {

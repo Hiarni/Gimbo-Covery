@@ -108,7 +108,7 @@ public sealed class FileDevice : BlockDevice
         {
             Fill(pos, span);
         }
-        catch (IOException)
+        catch (IOException ex) when (!Gone(ex))
         {
             int step = Math.Max(512, _align);
             for (int i = 0; i < span.Length; i += step)
@@ -118,7 +118,7 @@ public sealed class FileDevice : BlockDevice
                 {
                     Fill(pos + i, s);
                 }
-                catch (IOException)
+                catch (IOException inner) when (!Gone(inner))
                 {
                     s.Clear();
                     AddBad(s.Length);
@@ -126,6 +126,9 @@ public sealed class FileDevice : BlockDevice
             }
         }
     }
+
+    /// <summary>Abgezogen oder nicht bereit (Windows-Fehler 21, 433, 1167): kein defekter Sektor, sondern Abbruch.</summary>
+    internal static bool Gone(IOException ex) => ex.HResult is unchecked((int)0x80070015) or unchecked((int)0x800701B1) or unchecked((int)0x8007048F);
 
     private void Fill(long pos, Span<byte> span)
     {
