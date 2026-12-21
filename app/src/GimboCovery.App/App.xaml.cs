@@ -103,8 +103,24 @@ public partial class App : Application
     private static async Task StartBackgroundAsync(AppSettings settings)
     {
         Vm.FindAdb();
+        await Task.Run(PruneRuntime);
         await Vm.RefreshDrives();
         await Vm.CheckUpdateAutoAsync();
+    }
+
+    /// <summary>Ältere Versionen haben in eigene Unterordner von „Laufzeit“ entpackt.</summary>
+    private static void PruneRuntime()
+    {
+        try
+        {
+            using var self = Process.GetCurrentProcess();
+            var wpf = self.Modules.Cast<ProcessModule>().FirstOrDefault(m => m.ModuleName.Equals("wpfgfx_cor3.dll", StringComparison.OrdinalIgnoreCase))?.FileName;
+            if (Path.GetDirectoryName(wpf) is not { } current || !current.StartsWith(SafeFolder.Runtime + "\\", StringComparison.OrdinalIgnoreCase)) return;
+            SafeFolder.PruneRuntime(Path.GetDirectoryName(current)!, current);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+        }
     }
 
     public void ShowMainWindow()

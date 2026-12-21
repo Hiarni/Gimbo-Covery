@@ -18,6 +18,9 @@
     <Company>Hiarni</Company>
     <Copyright>Copyright © 2026 Hiarni</Copyright>
     <ApplicationIcon>Assets\GimboCovery.ico</ApplicationIcon>
+    <StartupObject>GimboCovery.App.Program</StartupObject>
+    <!-- DOTNET_STARTUP_HOOKS aus HKCU\Environment liefe sonst mit Adminrechten -->
+    <StartupHookSupport>false</StartupHookSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Bildschirmfotos (dotnet build -p:Shots=true) ohne UAC-Abfrage -->
     <ApplicationManifest Condition="'$(Shots)' == 'true'">app.shots.manifest</ApplicationManifest>
