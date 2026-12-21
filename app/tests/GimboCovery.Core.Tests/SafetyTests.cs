@@ -52,6 +52,34 @@ public class SafetyTests
         Assert.Equal(gone, Disk.FileDevice.Gone(new IOException("x", unchecked((int)0x80070000) | win32)));
 
     [Fact]
+    public void Image_gets_its_name_only_when_complete()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gimbo-covery-img-" + Guid.NewGuid().ToString("N")[..6]);
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var data = new byte[3 << 20];
+            new Random(7).NextBytes(data);
+            using var dev = new Disk.MemoryDevice(data);
+
+            var cancelled = Path.Combine(dir, "abbruch.img");
+            Assert.Throws<OperationCanceledException>(() => Disk.Imager.Copy(dev, cancelled, null, new CancellationToken(true)));
+            Assert.False(File.Exists(cancelled));
+            Assert.True(File.Exists(cancelled + ".part"));
+
+            var done = Path.Combine(dir, "fertig.img");
+            var r = Disk.Imager.Copy(dev, done, null, CancellationToken.None);
+            Assert.Equal(data.Length, r.Bytes);
+            Assert.Equal(data, File.ReadAllBytes(done));
+            Assert.False(File.Exists(done + ".part"));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
     public void Prune_keeps_only_current_version()
     {
         var root = Path.Combine(Path.GetTempPath(), "gimbo-covery-prune-" + Guid.NewGuid().ToString("N")[..6]);

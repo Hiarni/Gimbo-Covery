@@ -7,13 +7,14 @@ public sealed record ImageResult(long Bytes, long BadBytes, TimeSpan Duration);
 /// <summary>Abbild anlegen, damit ein sterbendes Laufwerk nur einmal gelesen wird.</summary>
 public static class Imager
 {
-    /// <summary>Unlesbares wird zu Nullen; bei Abbruch bleibt die halbe Datei liegen. Ziel nicht auf dem Quellgerät (prüft der Aufrufer).</summary>
+    /// <summary>Unlesbares wird zu Nullen. Erst unter „.part“, bei Abbruch bleibt nur die: nichts Halbes sieht wie fertig aus. Ziel nicht auf dem Quellgerät (prüft der Aufrufer).</summary>
     public static ImageResult Copy(BlockDevice src, string targetFile, IProgress<(long Done, long Total, long Bad)>? p, CancellationToken ct)
     {
         var sw = Stopwatch.StartNew();
         long bad0 = src.BadBytes, pos = 0, last = -1000;
         var buf = new byte[4 << 20];
-        using (var dst = new FileStream(targetFile, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16))
+        var part = targetFile + ".part";
+        using (var dst = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16))
         {
             while (pos < src.Length)
             {
@@ -29,6 +30,7 @@ public static class Imager
                 }
             }
         }
+        File.Move(part, targetFile, overwrite: true);
         p?.Report((pos, src.Length, src.BadBytes - bad0));
         return new ImageResult(pos, src.BadBytes - bad0, sw.Elapsed);
     }

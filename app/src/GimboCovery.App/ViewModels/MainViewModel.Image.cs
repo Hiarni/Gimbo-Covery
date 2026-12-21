@@ -59,7 +59,7 @@ public sealed partial class MainViewModel
         }
         catch (OperationCanceledException)
         {
-            Show(L.T("Abbild abgebrochen; die Datei ist unvollständig.", "Image cancelled; the file is incomplete."), InfoBarSeverity.Warning);
+            Show(L.T($"Abbild abgebrochen. Was schon gelesen war, liegt als „{Path.GetFileName(file)}.part“ daneben.", $"Image cancelled. What was already read is in \"{Path.GetFileName(file)}.part\" next to it."), InfoBarSeverity.Warning);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
