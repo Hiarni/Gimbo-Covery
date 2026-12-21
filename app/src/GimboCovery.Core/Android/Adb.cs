@@ -16,24 +16,23 @@ public static class Adb
 {
     public const string ToolsUrl = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
 
-    public static string Home => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GimboCovery");
+    // adb läuft mit den Adminrechten der App: nur aus dem Ordner unter „Programme“, nie aus PATH oder dem Benutzerprofil
+    public static string Home => SafeFolder.Root;
     public static string BundledAdb => Path.Combine(Home, "platform-tools", "adb.exe");
 
-    /// <summary>Eigener Pfad, heruntergeladene Platform-Tools oder PATH; null = keins da.</summary>
-    public static string? Find(string? custom = null)
+    public static string? Find() => File.Exists(BundledAdb) ? BundledAdb : null;
+
+    /// <summary>Bis 1.2.1 lag adb im Benutzerprofil.</summary>
+    public static void RemoveOldDownload()
     {
-        if (!string.IsNullOrWhiteSpace(custom) && File.Exists(custom)) return custom;
-        if (File.Exists(BundledAdb)) return BundledAdb;
-        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        var old = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GimboCovery", "platform-tools");
+        try
         {
-            try
-            {
-                var p = Path.Combine(dir.Trim('"'), "adb.exe");
-                if (File.Exists(p)) return p;
-            }
-            catch (ArgumentException) { }
+            if (Directory.Exists(old)) Directory.Delete(old, true);
         }
-        return null;
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     public static async Task<string> DownloadAsync(HttpClient http, IProgress<double>? p, CancellationToken ct)

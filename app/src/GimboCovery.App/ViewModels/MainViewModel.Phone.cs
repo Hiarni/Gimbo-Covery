@@ -30,7 +30,7 @@ public sealed partial class MainViewModel
     [ObservableProperty] private string _pairCode = "";
     [ObservableProperty] private string _connectAddress = "";
 
-    public void FindAdb() => AdbPath = Adb.Find(Settings.AdbPath);
+    public void FindAdb() => AdbPath = Adb.Find();
 
     [RelayCommand]
     private async Task DownloadAdb()

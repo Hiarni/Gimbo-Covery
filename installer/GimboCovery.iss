@@ -81,6 +81,7 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 Type: files; Name: "{app}\{#AppExe}.old"
 Type: files; Name: "{app}\{#AppExe}.new"
 Type: files; Name: "{app}\.gimbo-update-*"
-; entpackte DLLs (Program.cs), auch bei Installation an anderem Ort
+; entpackte DLLs (Program.cs) und adb (Adb.cs), auch bei Installation an anderem Ort
 Type: filesandordirs; Name: "{commonpf64}\{#AppName}\Laufzeit"
+Type: filesandordirs; Name: "{commonpf64}\{#AppName}\platform-tools"
 Type: dirifempty; Name: "{commonpf64}\{#AppName}"

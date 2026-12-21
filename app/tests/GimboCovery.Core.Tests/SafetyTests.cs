@@ -22,6 +22,27 @@ public class SafetyTests
     }
 
     [Fact]
+    public void Adb_never_comes_from_path()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gimbo-covery-path-" + Guid.NewGuid().ToString("N")[..6]);
+        var oldPath = Environment.GetEnvironmentVariable("PATH");
+        try
+        {
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "adb.exe"), "x");
+            Environment.SetEnvironmentVariable("PATH", dir + ";" + oldPath);
+            var found = Android.Adb.Find();
+            Assert.True(found is null || found == Android.Adb.BundledAdb);
+            Assert.StartsWith(SafeFolder.Root + "\\", Android.Adb.BundledAdb, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PATH", oldPath);
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
     public void Prune_keeps_only_current_version()
     {
         var root = Path.Combine(Path.GetTempPath(), "gimbo-covery-prune-" + Guid.NewGuid().ToString("N")[..6]);

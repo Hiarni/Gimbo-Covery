@@ -41,8 +41,6 @@ public sealed class AppSettings
 
     public string LastTarget { get; set; } = "";
     public string LastImageFolder { get; set; } = "";
-    /// <summary>Leer = heruntergeladenes adb oder PATH.</summary>
-    public string AdbPath { get; set; } = "";
     /// <summary>Als leer gilt auch eine Datei aus lauter Nullen.</summary>
     public bool HideEmpty { get; set; } = true;
 
@@ -53,7 +51,6 @@ public sealed class AppSettings
     {
         LastTarget ??= "";
         LastImageFolder ??= "";
-        AdbPath ??= "";
         if (!Enum.IsDefined(Updates)) Updates = UpdateMode.Notify;
         if (!Enum.IsDefined(Theme)) Theme = ThemeMode.System;
     }

@@ -103,6 +103,7 @@ public partial class App : Application
     private static async Task StartBackgroundAsync(AppSettings settings)
     {
         Vm.FindAdb();
+        _ = Task.Run(Core.Android.Adb.RemoveOldDownload);
         await Task.Run(PruneRuntime);
         await Vm.RefreshDrives();
         await Vm.CheckUpdateAutoAsync();
