@@ -24,7 +24,17 @@ public static class SafeFolder
             foreach (var d in Directory.GetDirectories(baseDir))
             {
                 if (string.Equals(Path.GetFullPath(d).TrimEnd('\\'), keep, StringComparison.OrdinalIgnoreCase)) continue;
-                try { Directory.Delete(d, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                // erst umbenennen: scheitert, solange eine andere laufende Version DLLs daraus offen hat, statt sie halb zu löschen
+                try
+                {
+                    var gone = d.TrimEnd('\\') + ".weg";
+                    if (!d.EndsWith(".weg", StringComparison.OrdinalIgnoreCase)) Directory.Move(d, gone);
+                    else gone = d;
+                    Directory.Delete(gone, true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

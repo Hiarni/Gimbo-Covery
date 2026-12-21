@@ -88,9 +88,15 @@ public class SafetyTests
             var old = Directory.CreateDirectory(Path.Combine(root, "alt")).FullName;
             var cur = Directory.CreateDirectory(Path.Combine(root, "neu")).FullName;
             File.WriteAllText(Path.Combine(old, "x.dll"), "x");
-            SafeFolder.PruneRuntime(root, cur);
+            var busy = Directory.CreateDirectory(Path.Combine(root, "laeuft")).FullName;
+            File.WriteAllText(Path.Combine(busy, "a.dll"), "a");
+            File.WriteAllText(Path.Combine(busy, "b.dll"), "b");
+            using (File.Open(Path.Combine(busy, "b.dll"), FileMode.Open, FileAccess.Read, FileShare.Read))
+                SafeFolder.PruneRuntime(root, cur);
             Assert.False(Directory.Exists(old));
             Assert.True(Directory.Exists(cur));
+            // eine andere laufende Version behält alle ihre DLLs
+            Assert.True(File.Exists(Path.Combine(busy, "a.dll")));
         }
         finally
         {
