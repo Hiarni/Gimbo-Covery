@@ -10,6 +10,22 @@
 
 </div>
 
+## 1.2.2
+
+- Safer with administrator rights: program parts and adb now only come from Program Files\Gimbo Covery (download adb once more)
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Covery@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Drives-3B82F6?style=flat-square" alt="Drives"></picture> | An unplugged drive stops the scan, image and recovery instead of carrying on with zeros marked unreadable |
+| <picture><img src="https://img.shields.io/badge/Image-14B8A6?style=flat-square" alt="Image"></picture> | A cancelled image is left as .part and no longer looks finished |
+
+</details>
+
 ## 1.2.1
 
 - Icon without the small G
