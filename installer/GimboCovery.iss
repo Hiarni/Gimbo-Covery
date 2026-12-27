@@ -74,7 +74,20 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent runascurrentuser
+
+[UninstallRun]
+; ein laufender adb-Server sperrt seinen Ordner
+Filename: "{commonpf64}\{#AppName}\platform-tools\adb.exe"; Parameters: "kill-server"; Flags: runhidden skipifdoesntexist; RunOnceId: "adb"
+
+[Code]
+{ im Infobereich laufend blieben EXE und Laufzeit gesperrt zurück }
+function InitializeUninstall(): Boolean;
+begin
+  Result := True;
+  while Result and CheckForMutexes('Local\GimboCovery.Instanz') do
+    Result := SuppressibleMsgBox(FmtMessage(SetupMessage(msgUninstallAppRunningError), ['{#AppName}']), mbError, MB_OKCANCEL, IDCANCEL) = IDOK;
+end;
 
 [UninstallDelete]
 ; Reste eines Updates aus der App (AppUpdate.cs)

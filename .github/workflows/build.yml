@@ -76,6 +76,8 @@ jobs:
       - name: EXE mit Leerzeichen benennen und ZIP packen
         shell: pwsh
         run: |
+          $extra = Get-ChildItem 'publish' -Recurse -File | Where-Object Name -ne 'GimboCovery.exe'
+          if ($extra) { throw "Neben der EXE liegt noch: $($extra.Name -join ', ')" }
           Rename-Item 'publish\GimboCovery.exe' 'Gimbo Covery.exe'
           Copy-Item 'LICENSE' 'publish\LICENSE.txt'
           Compress-Archive -Path 'publish\Gimbo Covery.exe', 'publish\LICENSE.txt' -DestinationPath 'Gimbo-Covery.zip' -CompressionLevel Optimal
