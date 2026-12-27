@@ -40,7 +40,7 @@ public static class NtfsScanner
                 if (r is null) continue;
                 if (r.BaseRef != 0)
                 {
-                    if (r.InUse || !r.HasData && r.Name is null) continue;
+                    if (r.InUse || !r.HasData && r.Name is null && !r.Cloud) continue;
                     if (!more.TryGetValue(r.BaseRef, out var list)) more[r.BaseRef] = list = [];
                     list.Add(r);
                 }
@@ -127,14 +127,15 @@ public static class NtfsScanner
             var ext = r.Runs.Select(x => x.Lcn < 0 ? new Extent(-1, x.Len * v.ClusterSize) : new Extent(x.Lcn * v.ClusterSize, x.Len * v.ClusterSize)).ToList();
             long size = r.Size;
             open = () => vol.Open(ext, size);
-            chance = r.Size == 0 ? Chance.Poor : Rate(r, v, bitmap);
+            bool missing = false;
+            chance = r.Size == 0 ? Chance.Poor : Rate(r, v, bitmap, out missing);
             // nur online verfügbar (OneDrive) oder von Windows gepackt: hier liegt nichts, gelesen kämen lauter Nullen
             if (r.Size > 0 && r.Runs.Count > 0 && r.Runs.TrueForAll(x => x.Lcn < 0))
             {
                 chance = Chance.Poor;
                 note = L.T("Inhalt liegt nicht auf dem Laufwerk", "content is not on the drive");
             }
-            else if (r.Cloud && r.Runs.Exists(x => x.Lcn < 0)) note = L.T("nur teilweise auf dem Laufwerk", "only partly on the drive");
+            else if (missing && !r.Compressed) note = L.T("nur teilweise auf dem Laufwerk", "only partly on the drive");
         }
         return new FoundFile
         {
@@ -150,9 +151,10 @@ public static class NtfsScanner
         };
     }
 
-    /// <summary>Nach dem Anteil inzwischen wieder belegter Cluster.</summary>
-    private static Chance Rate(Rec r, NtfsVolume v, byte[]? bitmap)
+    /// <summary>Nach dem Anteil inzwischen wieder belegter Cluster; <paramref name="missing"/>: ein Teil liegt nur in der Cloud.</summary>
+    private static Chance Rate(Rec r, NtfsVolume v, byte[]? bitmap, out bool missing)
     {
+        missing = false;
         long need = (r.Size + v.ClusterSize - 1) / v.ClusterSize, have = 0, used = 0;
         foreach (var (lcn, len) in r.Runs)
         {
@@ -160,7 +162,9 @@ public static class NtfsScanner
             {
                 if (lcn < 0)
                 {
-                    if (r.Cloud) used++; // noch nicht heruntergeladen; sonst eine echte Sparse-Datei, deren Löcher Nullen sind
+                    if (!r.Cloud) continue; // echte Sparse-Datei: Löcher sind Nullen
+                    missing = true; // noch nicht heruntergeladen
+                    used++;
                     continue;
                 }
                 long k = lcn + c;

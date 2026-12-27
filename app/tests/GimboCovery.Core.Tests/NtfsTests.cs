@@ -228,6 +228,31 @@ public class NtfsTests
         Assert.Equal(expected == Chance.Partial, f.Note.Length > 0);
     }
 
+    [Theory]
+    [InlineData(false, false)] // Loch erst hinter dem Dateiende
+    [InlineData(true, false)] // NTFS-komprimiert: Löcher gehören dazu
+    [InlineData(false, true)] // Reparse-Punkt in eigenem Datensatz
+    public void CloudNoteOnlyWhenContentIsMissing(bool compressed, bool separate)
+    {
+        var img = BuildImage();
+        void Put(int index, byte[] rec) => rec.CopyTo(img, MftLcn * Cluster + index * Rec);
+        var root = 5 | 5L << 48;
+        var data = NonResData([(40, 2)], (compressed || separate ? 4 : 2) * Cluster);
+        new byte[] { 0x11, 2, 40, 0x01, 2, 0, 0 }.CopyTo(data, 64); // 2 Cluster echt, 2 als Loch
+        if (compressed) data[12] = 1;
+        var reparse = Resident(0xC0, [.. BitConverter.GetBytes(0x9000001Au), 0, 0, 0, 0]);
+        var name = FileName(root, 37, "wolke.jpg");
+        if (separate)
+        {
+            Put(37, Record(0, 1, 0, name, data));
+            Put(38, Record(0, 1, 37 | 1L << 48, reparse));
+        }
+        else Put(37, Record(0, 1, 0, name, data, reparse));
+        var f = Assert.Single(ScanAll(new MemoryDevice(img)), x => x.Name == "wolke.jpg");
+        Assert.Equal(separate ? Chance.Partial : compressed ? Chance.Poor : Chance.Good, f.Chance);
+        Assert.Equal(separate ? L.T("nur teilweise auf dem Laufwerk", "only partly on the drive") : compressed ? L.T("NTFS-komprimiert", "NTFS-compressed") : "", f.Note);
+    }
+
     [Fact]
     public void ScatteredFileIsJoinedFromItsRecords()
     {
