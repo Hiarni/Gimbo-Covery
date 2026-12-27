@@ -95,8 +95,11 @@ public static class FatScanner
         }
         if (found == 0) return false;
         e = e with { Cluster = found };
-        // lag die Datei auf einem heute belegten Cluster, gehört der Fund zu einer anderen; ein Ordner nennt seinen Cluster selbst
-        return e.Dir || !reused;
+        if (e.Dir || !reused) return true;
+        // lag die Datei auf einem heute belegten Cluster, gehört der Fund zu einer anderen: dann passt auch das Ende nicht
+        // shortcut: Musik bleibt unsicher, ihre Länge ergäbe sich erst aus dem Lesen der ganzen Datei
+        if (ext is "jpg" or "jpeg") return vol.Read(g.Offset(found) + e.Size - 2, 2) is [0xFF, 0xD9];
+        return ext is not ("mp3" or "flac" or "ogg" or "opus") && Carve.Carver.IsWhole(vol, g.Offset(found), e.Size, ct);
     }
 
     private static uint ClusterOf(ReadOnlySpan<byte> e) => BinaryPrimitives.ReadUInt16LittleEndian(e[26..]) | ((uint)BinaryPrimitives.ReadUInt16LittleEndian(e[20..]) << 16);

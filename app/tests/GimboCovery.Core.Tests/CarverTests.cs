@@ -325,11 +325,13 @@ public class CarverTests(ITestOutputHelper output)
     [Fact]
     public void GreyPictureIsNotAVideo()
     {
-        var bmp = Bmp(new Random(26))[..54].Concat(Enumerable.Repeat((byte)0x47, 128 * 128 * 3)).ToArray();
+        var bmp = Bmp(new Random(26))[..54].Concat(Enumerable.Repeat((byte)0x47, 1024 * 1024 * 3)).ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(bmp.AsSpan(2), (uint)bmp.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(bmp.AsSpan(18), 128);
-        BinaryPrimitives.WriteUInt32LittleEndian(bmp.AsSpan(22), 128);
-        var f = Assert.Single(Scan(new SparseDevice(1 << 20, (0, bmp))));
+        BinaryPrimitives.WriteUInt32LittleEndian(bmp.AsSpan(18), 1024);
+        BinaryPrimitives.WriteUInt32LittleEndian(bmp.AsSpan(22), 1024);
+        var dev = new SparseDevice(8 << 20, (0, bmp));
+        var f = Assert.Single(Scan(dev));
+        Assert.InRange(dev.Total, 0, 2L << 30); // je Sektor ein Puffer, nicht je Sektor die ganze Fläche
         Assert.Equal(("bmp", bmp.Length, Chance.Good), (f.Extension, f.Size, f.Chance));
     }
 
@@ -346,10 +348,42 @@ public class CarverTests(ITestOutputHelper output)
         var f = Assert.Single(Scan(new SparseDevice(1 << 20, (4096, pdf))));
         Assert.Equal((pdf.Length, Chance.Good), (f.Size, f.Chance));
         // ein ganzes Bild darin: Vorschaubild oder Überschriebenes, darum bleibt die PDF ganz und das Bild kommt dazu
-        Jpeg(r, 5000, withThumb: false).CopyTo(pdf, 60 * 512);
+        Jpeg(r, 5000, withThumb: false).CopyTo(pdf, 64 * 512);
         var both = Scan(new SparseDevice(1 << 20, (4096, pdf)));
         Assert.Equal(["jpg", "pdf"], both.Select(x => x.Extension).Order());
         Assert.Equal((pdf.Length, Chance.Partial), both.Where(x => x.Extension == "pdf").Select(x => ((int)x.Size, x.Chance)).Single());
+    }
+
+    [Fact]
+    public void PicturesInADatabaseDoNotSpoilIt()
+    {
+        var r = new Random(29);
+        var db = new byte[64 * 4096];
+        Sqlite(r).AsSpan(0, 4096).CopyTo(db);
+        for (int p = 1; p < 64; p++) db[p * 4096] = 13;
+        BinaryPrimitives.WriteUInt32BigEndian(db.AsSpan(28), 64);
+        Png(r).CopyTo(db, 5 * 4096 + 512); // zufällig auf einem Sektoranfang
+        var found = Scan(new SparseDevice(1 << 20, (0, db)));
+        Assert.Equal(Chance.Good, found.Single(f => f.Extension == "db").Chance);
+    }
+
+    [Fact]
+    public void OverwrittenPdfIsPartial()
+    {
+        var r = new Random(30);
+        var b = new List<byte>();
+        b.AddRange("%PDF-1.7\n2 0 obj\n<<>>\nstream\n"u8.ToArray());
+        b.AddRange(Rnd(r, 300_000));
+        b.AddRange("\nendstream\nendobj\nxref\ntrailer\nstartxref\n9\n%%EOF\n"u8.ToArray());
+        var pdf = b.ToArray();
+        var bmp = Bmp(r)[..54].Concat(Rnd(r, 200 * 200 * 3)).ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(bmp.AsSpan(2), (uint)bmp.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bmp.AsSpan(18), 200);
+        BinaryPrimitives.WriteUInt32LittleEndian(bmp.AsSpan(22), 200);
+        bmp.CopyTo(pdf, 8 * 4096);
+        var found = Scan(new SparseDevice(1 << 20, (0, pdf)));
+        Assert.Equal((pdf.Length, Chance.Partial), found.Where(f => f.Extension == "pdf").Select(f => ((int)f.Size, f.Chance)).Single());
+        Assert.Contains(found, f => f.Extension == "bmp" && f.Size == bmp.Length);
     }
 
     [Fact]

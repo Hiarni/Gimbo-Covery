@@ -218,6 +218,13 @@ public class FatTests
         img.SetFat(high + 10, 0x0FFFFFFF);
         found = ScanAll(new MemoryDevice(img.D), FatScanner.Scan);
         Assert.Equal(Chance.Unknown, found.Single(f => f.Name == "_WEI.JPG").Chance);
+        // gleiche Lage, aber der freie Fund endet genau dort, wo die gesuchte Datei endet: das ist sie
+        img.Put(img.Cl(high + 10), Jpg(2));
+        img.SetFat(high + 10, 0);
+        img.SetFat(high + 10 - 65536, 0x0FFFFFFF);
+        img.Put(img.Cl(high + 10) + 602, [0xFF, 0xD9]);
+        found = ScanAll(new MemoryDevice(img.D), FatScanner.Scan);
+        Assert.Equal(Chance.Good, found.Single(f => f.Name == "_WEI.JPG").Chance);
     }
 
     [Fact]

@@ -39,6 +39,7 @@ public static partial class Carver
     /// <summary>Nächster Sektoranfang in [check, upto), an dem eine andere Datei beginnt: begrenzt Formate ohne Längenangabe. <paramref name="inside"/>: erste Stelle, die auch zum Inhalt gehören kann.</summary>
     private static long NextFile(Src s, ref long check, long upto, bool ends, ref long inside)
     {
+        long stream = -1;
         for (; check < upto; check += 512)
         {
             var probe = Match(s.Span(check, Head));
@@ -46,7 +47,8 @@ public static partial class Carver
             // Bild direkt nach „stream“ gehört zur PDF selbst (eingebettetes JPEG), keine neue Datei
             if (Encoding.ASCII.GetString(s.Span(check - 16, 16)).Contains("stream") || s.Is(check - 6, "Exif\0\0"u8)) continue;
             // kommt als Nächstes „endstream“, liegt die Stelle mitten in einem Datenstrom: Zufall oder Vorschaubild eines eingebetteten Fotos
-            if (ends && s.Find("stream"u8, check, upto) is >= 0 and var k && s.Is(k - 3, "end"u8))
+            if (ends && stream < check) stream = s.Find("stream"u8, check, upto);
+            if (stream >= check && s.Is(stream - 3, "end"u8))
             {
                 if (inside < 0) inside = check;
                 continue;
@@ -83,7 +85,7 @@ public static partial class Carver
                         // die XML-Teile von Office-Dateien sind klein: nicht für jede zerstückelte Datei 1 GB lesen
                         bool small = name.EndsWith(".xml") || name.EndsWith(".rels");
                         p = Descriptor(s, data, data + (small ? 64L << 20 : 1L << 30));
-                        if (p < 0) return small ? new Hit(entry - at, ext, false) : Cut(s, at, ext);
+                        if (p < 0) return small || files > 1 ? new Hit(entry - at, ext, false) : Cut(s, at, ext);
                     }
                     else
                     {
@@ -194,7 +196,8 @@ public static partial class Carver
                 long add = (fl & 0x8000) != 0 ? s.U32(p + 7, true) : 0;
                 if (type == 0x74 && (fl & 0x100) != 0) add += (long)s.U32(p + 32, true) << 32;
                 next = p + size + add;
-                known = p + size;
+                // Kopfprüfsumme: ein zufällig passendes Byte in Überschriebenem ist kein Block
+                if ((ushort)Crc32(s.Span(p + 2, (int)size - 2)) == s.U16(p, true)) known = p + size;
                 end = type == 0x7B;
             }
             if (next <= p) return blocks > 1 ? new Hit(p - at, "rar", false) : null;

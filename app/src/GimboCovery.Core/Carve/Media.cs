@@ -395,6 +395,7 @@ public static partial class Carver
         while (s.Has(p, step) && s[p + sync] == 0x47 && p - at < (64L << 30))
         {
             if ((s[p + sync + 3] & 0x30) != 0) valid++; // 00 gibt es nicht; eine einfarbige Bildfläche hat es überall
+            if (packets == 50 && valid == 0) return null; // nicht je Sektor bis ans Ende der Fläche lesen
             p += step;
             packets++;
         }

@@ -53,7 +53,7 @@ public static partial class Carver
                         var hit = probe(src, at);
                         if (hit is null || hit.Size < MinSize(hit.Ext)) continue;
                         reached = at;
-                        Settle(at, hit.Complete && !Weak(probe));
+                        Settle(at, hit.Complete && (!Weak(probe) || hit.Size >= 64 << 10));
                         if (hit.Open || hit.Complete && hit.Skip < hit.Size) waiting.Add((at, hit, ++number));
                         else Report(dev, ctx, at, hit, ++number);
                         // nur über Belegtes springen: eine bloße Längenangabe könnte über echte Dateien hinwegführen
@@ -98,16 +98,27 @@ public static partial class Carver
             foreach (var (a, h, n) in waiting)
             {
                 if (!h.Open && a + h.Size <= at) Report(dev, ctx, a, h, n);
-                else if (certain) Report(dev, ctx, a, h.Open ? h with { Size = Math.Min(h.Size, at - a) } : h with { Complete = false }, n);
+                else if (certain && (h.Open || Foreign(at, a))) Report(dev, ctx, a, h.Open ? h with { Size = Math.Min(h.Size, at - a) } : h with { Complete = false }, n);
             }
-            waiting.RemoveAll(w => certain || !w.Hit.Open && w.At + w.Hit.Size <= at);
+            waiting.RemoveAll(w => certain && (w.Hit.Open || Foreign(at, w.At)) || !w.Hit.Open && w.At + w.Hit.Size <= at);
         }
+
+        // shortcut: fremde Dateien beginnen an einer Clustergrenze, üblich sind 4 KB; Bilder in einer Datenbank oder PDF meist nicht.
+        // Bei kleineren Clustern bleibt manche überschriebene Datei „Gut“, das Foto darin wird trotzdem gefunden
+        static bool Foreign(long at, long outer) => (at - outer) % 4096 == 0;
 
         void Close(long at)
         {
             foreach (var (a, h, n) in waiting.Where(w => w.Hit.Open)) Report(dev, ctx, a, h with { Size = Math.Min(h.Size, Math.Max(512, at - a)) }, n);
             waiting.RemoveAll(w => w.Hit.Open);
         }
+    }
+
+    /// <summary>Liegt bei <paramref name="at"/> eine unversehrte Datei von genau dieser Größe?</summary>
+    internal static bool IsWhole(BlockDevice dev, long at, long size, CancellationToken ct)
+    {
+        var src = new Src(dev, ct);
+        return Match(src.Span(at, Head)) is { } probe && probe(src, at) is { Complete: true } hit && hit.Size == size;
     }
 
     private const long EmptyRun = 64L << 20;
