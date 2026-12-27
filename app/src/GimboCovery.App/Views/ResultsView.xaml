@@ -143,7 +143,7 @@
                 </Border>
 
                 <ScrollViewer Grid.Column="2" b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
-                    <Border VerticalAlignment="Top" Style="{StaticResource Card}">
+                    <Border RenderOptions.ClearTypeHint="Enabled" VerticalAlignment="Top" Style="{StaticResource Card}">
                         <StackPanel>
                             <Border Height="200" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource Stroke}" BorderThickness="1" CornerRadius="10">
                                 <Grid>

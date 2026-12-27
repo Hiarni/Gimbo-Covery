@@ -10,7 +10,7 @@
         <KeyBinding Key="F5" Command="{Binding RefreshDrivesCommand}" />
     </UserControl.InputBindings>
     <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="{StaticResource PageMedium}" Margin="40,12,40,48">
+        <StackPanel RenderOptions.ClearTypeHint="Enabled" MaxWidth="{StaticResource PageMedium}" Margin="40,12,40,48">
             <DockPanel Margin="0,0,0,24">
                 <StackPanel Margin="24,0,0,0" VerticalAlignment="Bottom" DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Margin="0,0,8,0" Command="{Binding OpenImageCommand}" Style="{StaticResource Ghost}" ToolTip="{l:T 'Ein Abbild (.img, .dd, feste .vhd) wie ein Laufwerk durchsuchen', 'Search an image (.img, .dd, fixed .vhd) like a drive'}">

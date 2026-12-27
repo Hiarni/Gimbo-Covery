@@ -14,7 +14,7 @@
     FontFamily="{StaticResource UiFont}"
     Foreground="{DynamicResource Text1}"
     Icon="/Assets/GimboCovery.ico"
-    TextOptions.TextFormattingMode="Display"
+    TextOptions.TextFormattingMode="Ideal"
     UseLayoutRounding="True"
     WindowStartupLocation="CenterScreen">
     <Window.TaskbarItemInfo>
@@ -24,7 +24,9 @@
         <WindowChrome CaptionHeight="52" CornerRadius="0" GlassFrameThickness="0,0,0,1" ResizeBorderThickness="6" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
-    <Grid x:Name="Root" Background="{DynamicResource Bg0}">
+    <!-- WindowChrome macht das Fenster durchsichtig und schaltet damit ClearType ab; der Grund hier ist deckend.
+         Ein ScrollViewer schaltet es wieder ab, darum steht der Hinweis auch an dessen Inhalt. -->
+    <Grid x:Name="Root" Background="{DynamicResource Bg0}" RenderOptions.ClearTypeHint="Enabled">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />

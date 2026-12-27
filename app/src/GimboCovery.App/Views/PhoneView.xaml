@@ -10,7 +10,7 @@
         <KeyBinding Key="F5" Command="{Binding RefreshPhonesCommand}" />
     </UserControl.InputBindings>
     <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="{StaticResource PageMedium}" Margin="40,12,40,48">
+        <StackPanel RenderOptions.ClearTypeHint="Enabled" MaxWidth="{StaticResource PageMedium}" Margin="40,12,40,48">
             <DockPanel Margin="0,0,0,24">
                 <StackPanel Margin="24,0,0,0" VerticalAlignment="Bottom" DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Width="34" Padding="0" AutomationProperties.Name="{l:T 'Aktualisieren', 'Refresh'}" Command="{Binding RefreshPhonesCommand}" Style="{StaticResource Ghost}" ToolTip="{l:T 'Handys neu suchen (F5)', 'Look for phones again (F5)'}">

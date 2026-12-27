@@ -500,7 +500,7 @@
                                         </Grid>
                                     </ControlTemplate>
                                 </ScrollViewer.Template>
-                                <ItemsPresenter />
+                                <ItemsPresenter RenderOptions.ClearTypeHint="Enabled" />
                             </ScrollViewer>
                         </ControlTemplate>
                     </Setter.Value>
