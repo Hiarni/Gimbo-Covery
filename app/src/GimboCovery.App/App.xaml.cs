@@ -166,7 +166,7 @@ public partial class App : Application
     {
         if (_window is null) return;
         if (!_window.IsVisible) _window.Show();
-        if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
+        if (_window.WindowState == WindowState.Minimized) _window.WindowState = _window.ShownState;
         _window.Activate();
         _window.Topmost = true;
         _window.Topmost = false;
@@ -188,6 +188,7 @@ public partial class App : Application
         _tray?.Dispose();
         _single?.Dispose();
         if (!_skipSave && Demo is null && Vm is not null) Vm.SaveSettings();
+        Core.Android.Adb.StopServer();
         base.OnExit(e);
     }
 

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using GimboCovery.App.ViewModels;
@@ -46,8 +47,27 @@ public partial class MainWindow : Window
         {
             if (e.PropertyName == nameof(MainViewModel.Page)) ShowPage(vm.Page);
         };
-        StateChanged += (_, _) => UpdateMaxState();
+        StateChanged += (_, _) =>
+        {
+            if (WindowState != WindowState.Minimized) ShownState = WindowState;
+            UpdateMaxState();
+        };
+        ShownState = WindowState;
         UpdateMaxState();
+    }
+
+    /// <summary>Zustand vor dem Minimieren.</summary>
+    public WindowState ShownState { get; private set; }
+
+    // im Fenster statt in der Seite: gilt auch, wenn die Seitenleiste den Fokus hat
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.Key != Key.F5) return;
+        var refresh = _vm.Page switch { "drives" => _vm.RefreshDrivesCommand, "phone" => _vm.RefreshPhonesCommand, _ => null };
+        if (refresh is null) return;
+        e.Handled = true;
+        if (refresh.CanExecute(null)) refresh.Execute(null);
     }
 
     private void ShowPage(string key)
@@ -113,7 +133,7 @@ public partial class MainWindow : Window
 
     private bool MayExit()
     {
-        if (_vm.CurrentJob is not { } job) return true;
+        if (_vm.CurrentJob is not { } job) return _vm.MayDrop(L.T("Beenden", "Exit"));
         // Updates lassen sich nicht abbrechen: mittendrin beenden könnte das Programm beschädigen
         if (!job.CanCancel)
         {
@@ -151,7 +171,7 @@ public partial class MainWindow : Window
     private WindowPlace CurrentPlace()
     {
         var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
-        return new WindowPlace { Left = r.Left, Top = r.Top, Width = r.Width, Height = r.Height, Maximized = WindowState == WindowState.Maximized };
+        return new WindowPlace { Left = r.Left, Top = r.Top, Width = r.Width, Height = r.Height, Maximized = ShownState == WindowState.Maximized };
     }
 
     // kleine Laptops oder hohe Skalierung: nie größer als der Bildschirm starten

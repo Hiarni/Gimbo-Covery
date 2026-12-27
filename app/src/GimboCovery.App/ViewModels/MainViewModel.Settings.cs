@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -68,7 +67,7 @@ public sealed partial class MainViewModel
 
     public UpdateMode Updates { get => Settings.Updates; set => Set(() => Settings.Updates = value); }
 
-    public bool HideEmpty { get => Settings.HideEmpty; set { Set(() => Settings.HideEmpty = value); RefreshView(); } }
+    public bool HideEmpty { get => Settings.HideEmpty; set { Set(() => Settings.HideEmpty = value); Counts(); RefreshView(); } }
 
     private void Set(Action change, params string[] also)
     {
@@ -117,7 +116,7 @@ public sealed partial class MainViewModel
             Show(ex.Message, Tone.Error);
             return;
         }
-        if (!Dialog.Ask(L.T("Gimbo Covery startet zum Wiederherstellen neu. Der bisherige Stand bleibt als settings.vor-wiederherstellung.json erhalten.",
+        if (!MayDrop(L.T("Neu starten", "Restart")) || !Dialog.Ask(L.T("Gimbo Covery startet zum Wiederherstellen neu. Der bisherige Stand bleibt als settings.vor-wiederherstellung.json erhalten.",
                             "Gimbo Covery restarts to restore the settings. The current state is kept as settings.vor-wiederherstellung.json."),
                         L.T("Neu starten", "Restart"), L.T("Abbrechen", "Cancel")))
         {
@@ -136,7 +135,7 @@ public sealed partial class MainViewModel
     public string ChangelogEarlierTitle => L.T("Frühere Versionen", "Earlier versions") + " · " + ChangelogEarlier.Count;
 
     [RelayCommand]
-    private static void OpenProject() => Process.Start(new ProcessStartInfo("https://github.com/Hiarni/Gimbo-Covery") { UseShellExecute = true });
+    private static void OpenProject() => Shell.Open("https://github.com/Hiarni/Gimbo-Covery");
 
     [ObservableProperty]
     private string _updateText = "";
@@ -210,7 +209,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task InstallUpdate()
     {
-        if (_release is null || Environment.ProcessPath is not { } exe || _installing || Waiting()) return;
+        if (_release is null || Environment.ProcessPath is not { } exe || _installing || Waiting() || !MayDrop(L.T("Aktualisieren", "Update"))) return;
         _installing = true;
         Job? job = null;
         try

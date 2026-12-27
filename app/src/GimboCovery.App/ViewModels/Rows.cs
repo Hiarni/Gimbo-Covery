@@ -24,10 +24,17 @@ public sealed partial class SourceRow : ObservableObject
     public string? Root { get; init; }
     /// <summary>Datenträger, auf denen die Quelle liegt; leer bei Abbildern.</summary>
     public int[] Disks { get; init; } = [];
+    /// <summary>Abbilddatei; diese Zeilen bleiben beim Aktualisieren stehen.</summary>
+    public string? ImageFile { get; init; }
+    /// <summary>Enthält Partitionen oder ist ein ganzer Datenträger: ohne eigenes Dateisystem.</summary>
+    public bool IsWhole { get; init; }
+    public long Offset { get; init; }
     public FsType Fs { get; init; }
     public long Size { get; init; }
     /// <summary>SSD mit TRIM: gelöschte Bereiche sind meist schon geleert.</summary>
     public bool TrimWarning { get; init; }
+    /// <summary>Dieselbe Quelle nach dem Aktualisieren; der Name allein kommt oft doppelt vor.</summary>
+    public bool IsSame(SourceRow o) => (Kind, Root, Offset, Size, Title) == (o.Kind, o.Root, o.Offset, o.Size, o.Title) && Disks.SequenceEqual(o.Disks);
     public bool Indent => Kind == SourceKind.Volume;
 
     public SymbolRegular Icon => Kind switch
@@ -112,6 +119,7 @@ public sealed partial class KindStat(string key, string name, string? tint) : Ob
     [ObservableProperty] private bool _selected;
 
     public int Good => _good;
+    public int Count => _count;
     public double Share => _count == 0 ? 0 : (double)_good / _count;
     public string CountText => Fmt.Count(_count);
     public string SizeText => _count == 0 ? "–" : Fmt.Bytes(_size);

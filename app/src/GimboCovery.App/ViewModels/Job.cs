@@ -14,6 +14,7 @@ public sealed partial class Job : ObservableObject
     private readonly Action? _cancel;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly Eta _eta;
+    private bool _ended;
 
     [ObservableProperty] private double _value;
     [ObservableProperty] private string _count = "";
@@ -71,13 +72,15 @@ public sealed partial class Job : ObservableObject
     public void End()
     {
         _timer.Stop();
+        _ended = true;
         _owner.Remove(this);
     }
 
     [RelayCommand]
     private void Cancel()
     {
-        if (Cancelling || _cancel is null) return;
+        // im offenen Tray-Menü steht „Abbrechen“ noch, wenn der Vorgang schon zu Ende ist
+        if (_ended || Cancelling || _cancel is null) return;
         Cancelling = true;
         _cancel();
     }

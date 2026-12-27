@@ -128,7 +128,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool HasSource => Source is not null;
 
     /// <summary>Schnellsuche braucht ein Dateisystem.</summary>
-    public bool CanQuick => Source is { Kind: not SourceKind.Disk };
+    public bool CanQuick => Source is { IsWhole: false };
 
     /// <summary>Von einem Abbild noch ein Abbild anzulegen bringt nichts.</summary>
     public bool CanImage => Source is { Kind: not SourceKind.Image };
@@ -139,7 +139,7 @@ public sealed partial class MainViewModel : ObservableObject
         null => L.T("Links ein Laufwerk wählen.", "Choose a drive on the left."),
         { TrimWarning: true } => L.T("SSD mit TRIM: Windows leert gelöschte Bereiche meist sofort. Papierkorb und Schattenkopien helfen trotzdem, die Suche nach gelöschten Dateien findet oft nur noch Namen.",
                                      "SSD with TRIM: Windows usually wipes deleted areas right away. The recycle bin and shadow copies still help; the search for deleted files often finds only names."),
-        { Kind: SourceKind.Disk } => L.T("Ganzer Datenträger: nur die Tiefensuche, sie durchsucht jeden Sektor, auch verlorene und formatierte Partitionen.",
+        { IsWhole: true } => L.T("Ganzer Datenträger: nur die Tiefensuche, sie durchsucht jeden Sektor, auch verlorene und formatierte Partitionen.",
                                          "Whole disk: deep scan only; it searches every sector, including lost and formatted partitions."),
         { Fs: FsType.Unknown } => L.T("Kein bekanntes Dateisystem (formatiert oder beschädigt): die Tiefensuche findet Dateien an ihrem Inhalt.",
                                       "No known file system (formatted or damaged): the deep scan finds files by their content."),
@@ -155,8 +155,10 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (App.Demo is not null) return;
         var disks = await Task.Run(Drives.List);
-        var keep = Source?.Title;
+        var keep = Source;
+        var images = Sources.Where(s => s.ImageFile is not null).ToList();
         Sources.Clear();
+        foreach (var i in images) Sources.Add(i);
         foreach (var d in disks)
         {
             Sources.Add(new SourceRow
@@ -166,6 +168,7 @@ public sealed partial class MainViewModel : ObservableObject
                 Detail = string.Join(" · ", new[] { d.Bus, d.Ssd switch { true => "SSD", false => "HDD", _ => "" }, d.Removable ? L.T("Wechseldatenträger", "removable") : "" }.Where(s => s.Length > 0)),
                 Open = () => FileDevice.Open(d.Path),
                 Disks = [d.Number],
+                IsWhole = true,
                 Size = d.Size,
                 TrimWarning = d.Ssd == true && d.Trim,
             });
@@ -179,12 +182,13 @@ public sealed partial class MainViewModel : ObservableObject
                     Open = v.Open,
                     Root = v.Root,
                     Disks = v.Disks,
+                    Offset = v.Offset,
                     Fs = v.Fs,
                     Size = v.Size,
                     TrimWarning = d.Ssd == true && d.Trim,
                 });
         }
-        Source = Sources.FirstOrDefault(s => s.Title == keep);
+        Source = keep is null ? null : Sources.FirstOrDefault(s => s == keep) ?? Sources.FirstOrDefault(keep.IsSame);
         if (!IsAdmin) Show(L.T("Ohne Administratorrechte lassen sich Laufwerke nicht direkt lesen. Gimbo Covery bitte als Administrator starten.",
                                "Without administrator rights, drives cannot be read directly. Please start Gimbo Covery as administrator."), Tone.Warn, sticky: true);
     }
@@ -214,9 +218,12 @@ public sealed partial class MainViewModel : ObservableObject
                 Title = name,
                 Detail = L.T("Abbild", "Image"),
                 Open = () => FileDevice.Open(path),
+                ImageFile = path,
+                IsWhole = parts.Count > 0,
                 Fs = parts.Count == 0 ? Partitions.Detect(dev) : FsType.Unknown,
                 Size = dev.Length,
             };
+            foreach (var old in Sources.Where(s => path.Equals(s.ImageFile, StringComparison.OrdinalIgnoreCase)).ToList()) Sources.Remove(old);
             Sources.Insert(0, first);
             int at = 1;
             foreach (var p in parts)
@@ -226,10 +233,12 @@ public sealed partial class MainViewModel : ObservableObject
                     Title = $"{name} · {L.T("Partition", "Partition")} {p.Index}",
                     Detail = p.Kind,
                     Open = () => new SliceDevice(FileDevice.Open(path), p.Offset, p.Length, owns: true),
+                    ImageFile = path,
+                    Offset = p.Offset,
                     Fs = Partitions.Detect(dev.Slice(p.Offset, p.Length)),
                     Size = p.Length,
                 });
-            Source = parts.Count == 1 ? Sources[1] : first;
+            Source = parts.Count == 0 ? first : Sources.Skip(1).Take(parts.Count).MaxBy(s => s.Size);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -252,13 +261,10 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task ScanAsync(bool deep)
     {
         if (Source is not { } src || Waiting()) return;
-        if (!deep && !CanQuick) return;
-        ClearResults();
-        ResultsTitle = (deep ? L.T("Tiefensuche", "Deep scan") : L.T("Schnellsuche", "Quick scan")) + " · " + src.Title;
-        ResultsDisks = src.Disks;
-        Page = "found";
+        if (!deep && !CanQuick || !MayDrop(L.T("Neu suchen", "Search again"))) return;
+        var title = (deep ? L.T("Tiefensuche", "Deep scan") : L.T("Schnellsuche", "Quick scan")) + " · " + src.Title;
         _scanCts = new CancellationTokenSource();
-        var job = StartJob(ResultsTitle, deep ? L.T("Tiefensuche", "Deep scan") : L.T("Schnellsuche", "Quick scan"), deep ? SymbolRegular.ScanText24 : SymbolRegular.Search24, () => _scanCts.Cancel());
+        var job = StartJob(title, deep ? L.T("Tiefensuche", "Deep scan") : L.T("Schnellsuche", "Quick scan"), deep ? SymbolRegular.ScanText24 : SymbolRegular.Search24, () => _scanCts.Cancel());
         string stage = "";
         double fraction = 0;
         var ctx = new ScanContext(Enqueue, _scanCts.Token, (f, s) =>
@@ -270,23 +276,27 @@ public sealed partial class MainViewModel : ObservableObject
         var tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         tick.Tick += (_, _) =>
         {
-            Flush();
+            Flush(all: false);
             job.Update(fraction, L.T($"{Fmt.Count(ctx.Count)} Funde", $"{Fmt.Count(ctx.Count)} found"), stage);
         };
         tick.Start();
         try
         {
-            // bleibt offen für Vorschau und Retten; ClearResults schließt es
-            var dev = _resultsDev = await Task.Run(src.Open);
+            // bleibt offen für Vorschau und Retten; ClearResults schließt es. Erst öffnen: gelingt es nicht, bleiben die alten Funde
+            var dev = await Task.Run(src.Open);
+            ClearResults();
+            _resultsDev = dev;
+            ResultsTitle = title;
+            ResultsDisks = src.Disks;
+            Page = "found";
             await Task.Run(() =>
             {
                 if (deep) Scanning.Deep(dev, ctx);
                 else Scanning.Quick(dev, src.Root, ctx);
-                if (dev.BadBytes > 0) _badBytes = dev.BadBytes;
             });
             Flush();
-            Show(ctx.Count == 0 ? L.T("Nichts gefunden.", "Nothing found.") + (deep ? "" : L.T(" Die Tiefensuche findet oft noch mehr.", " The deep scan often finds more."))
-                                : L.T($"{Fmt.Count(ctx.Count)} Dateien gefunden.", $"{Fmt.Count(ctx.Count)} files found.") + BadText(),
+            Show(ctx.Count == 0 ? L.T("Nichts gefunden.", "Nothing found.") + (deep ? "" : L.T(" Die Tiefensuche findet oft noch mehr.", " The deep scan often finds more.")) + BadText(dev.BadBytes)
+                                : L.T($"{Fmt.Count(ctx.Count)} Dateien gefunden.", $"{Fmt.Count(ctx.Count)} files found.") + BadText(dev.BadBytes),
                  ctx.Count == 0 ? Tone.Warn : Tone.Ok);
             FinishScan(job);
         }
@@ -304,6 +314,7 @@ public sealed partial class MainViewModel : ObservableObject
         finally
         {
             tick.Stop();
+            _longScan |= job.Duration >= TimeSpan.FromMinutes(1);
             job.End();
             _scanCts.Dispose();
             _scanCts = null;
@@ -311,19 +322,11 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     private void FinishScan(Job job) => Finish(job, L.T("Suche fertig", "Scan finished"),
-        Found.Count == 0 ? L.T("Nichts gefunden", "Nothing found") : L.T($"{Fmt.Count(Found.Count)} Dateien gefunden, {Fmt.Count(GoodCount)} mit guten Chancen", $"{Fmt.Count(Found.Count)} files found, {Fmt.Count(GoodCount)} with good chances"),
+        Found.Count == 0 ? L.T("Nichts gefunden", "Nothing found") : L.T($"{FoundText} Dateien gefunden, {Fmt.Count(GoodCount)} mit guten Chancen", $"{FoundText} files found, {Fmt.Count(GoodCount)} with good chances"),
         Found.Count == 0 ? Tone.Warn : Tone.Ok, L.T("Funde ansehen", "View found files"), () => Page = "found");
-
-    private long _badBytes;
 
     private BlockDevice? _resultsDev;
 
-    private string BadText()
-    {
-        if (_badBytes == 0) return "";
-        var t = L.T($" {Fmt.Bytes(_badBytes)} waren unlesbar: das Laufwerk ist beschädigt, erst ein Abbild anlegen und daraus retten.",
-                    $" {Fmt.Bytes(_badBytes)} were unreadable: the drive is damaged; create an image first and recover from it.");
-        _badBytes = 0;
-        return t;
-    }
+    private static string BadText(long bad) => bad == 0 ? "" : L.T($" {Fmt.Bytes(bad)} waren unlesbar: das Laufwerk ist beschädigt, erst ein Abbild anlegen und daraus retten.",
+                                                                  $" {Fmt.Bytes(bad)} were unreadable: the drive is damaged; create an image first and recover from it.");
 }

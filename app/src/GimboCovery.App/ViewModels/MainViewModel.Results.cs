@@ -1,11 +1,11 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Windows.Data;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GimboCovery.App.Services;
 using GimboCovery.Core.Disk;
 using GimboCovery.Core.Model;
 using GimboCovery.Core.Util;
@@ -43,7 +43,7 @@ public sealed partial class MainViewModel
     public KindStat[] MainKinds => Kinds[1..5];
 
     public int GoodCount => Kinds[0].Good;
-    public string FoundText => Fmt.Count(Found.Count);
+    public string FoundText => Fmt.Count(Kinds[0].Count);
     public string GoodText => Fmt.Count(GoodCount);
     public double GoodShare => Kinds[0].Share;
 
@@ -90,6 +90,7 @@ public sealed partial class MainViewModel
     private void RefreshView()
     {
         FoundView.Refresh();
+        SyncAllMarked();
         OnPropertyChanged(nameof(ShownText));
     }
 
@@ -98,6 +99,7 @@ public sealed partial class MainViewModel
         foreach (var k in Kinds) k.Reset();
         foreach (var r in Found)
         {
+            if (Settings.HideEmpty && r.Size <= 0) continue;
             Kinds[0].Add(r.File);
             Kinds[Array.FindIndex(Kinds, k => k.Kind == r.File.Kind)].Add(r.File);
         }
@@ -108,20 +110,31 @@ public sealed partial class MainViewModel
 
     private void Enqueue(FoundFile f) => _incoming.Enqueue(f);
 
-    /// <summary>Nur im UI-Thread aufrufen.</summary>
-    private void Flush()
+    private DateTime _nextFlush;
+
+    /// <summary>Nur im UI-Thread aufrufen. Ohne <paramref name="all"/> seltener, je länger die Liste ist: sie baut sich jedes Mal neu auf.</summary>
+    private void Flush(bool all = true)
     {
-        if (_incoming.IsEmpty) return;
+        if (_incoming.IsEmpty || !all && DateTime.UtcNow < _nextFlush) return;
         var rows = new List<FoundRow>();
         while (_incoming.TryDequeue(out var f))
         {
             var row = new FoundRow(f);
-            row.PropertyChanged += (_, e) => { if (!_bulkMark && e.PropertyName == nameof(FoundRow.Marked)) OnPropertyChanged(nameof(ShownText)); };
+            row.PropertyChanged += (_, e) => { if (!_bulkMark && e.PropertyName == nameof(FoundRow.Marked)) MarksChanged(); };
             rows.Add(row);
         }
         // in einem Rutsch: einzeln ließe die Liste bei zehntausenden Funden stocken
         Found.AddRange(rows);
+        SyncAllMarked();
+        _nextFlush = DateTime.UtcNow.AddMilliseconds(Math.Min(Found.Count / 50, 10_000));
     }
+
+    /// <summary>Seit der letzten Suche nichts gerettet; dauerte sie lange oder ist schon etwas markiert, ging mit den Funden Arbeit verloren.</summary>
+    private bool _recovered, _longScan;
+
+    /// <summary>Fragt nach, bevor ungerettete Funde verschwinden; <paramref name="action"/> beschriftet den Knopf.</summary>
+    public bool MayDrop(string action) => App.Demo is not null || Found.Count == 0 || _recovered || !_longScan && MarkedCount == 0
+        || Dialog.Ask(L.T($"{FoundText} Funde sind noch nicht gerettet und gehen dabei verloren.", $"{FoundText} found files have not been recovered yet and will be lost."), action, L.T("Zurück", "Back"));
 
     private void ClearResults()
     {
@@ -129,6 +142,7 @@ public sealed partial class MainViewModel
         Found.Clear();
         _resultsDev?.Dispose();
         _resultsDev = null;
+        _recovered = _longScan = false;
         Current = null;
         KindFilter = "All";
         AllMarked = false;
@@ -145,7 +159,26 @@ public sealed partial class MainViewModel
     /// <summary>Kästchen im Tabellenkopf.</summary>
     [ObservableProperty] private bool _allMarked;
 
-    partial void OnAllMarkedChanged(bool value) => MarkAll(value);
+    private bool _syncing;
+
+    partial void OnAllMarkedChanged(bool value)
+    {
+        if (!_syncing) MarkAll(value);
+    }
+
+    private void MarksChanged()
+    {
+        OnPropertyChanged(nameof(ShownText));
+        SyncAllMarked();
+    }
+
+    /// <summary>Das Kästchen im Kopf zeigt, ob wirklich alle angezeigten markiert sind.</summary>
+    private void SyncAllMarked()
+    {
+        _syncing = true;
+        AllMarked = !FoundView.IsEmpty && FoundView.Cast<FoundRow>().All(r => r.Marked);
+        _syncing = false;
+    }
 
     private void MarkAll(bool on)
     {
@@ -181,7 +214,7 @@ public sealed partial class MainViewModel
             Preview = img;
             PreviewText = text ?? (img is null ? L.T("Keine Vorschau für diesen Dateityp.", "No preview for this file type.") : "");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException or OperationCanceledException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException or ArgumentException or FormatException or OverflowException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException or OperationCanceledException)
         {
             if (!ct.IsCancellationRequested) PreviewText = L.T("Vorschau nicht möglich: die Daten sind beschädigt oder überschrieben.", "No preview: the data is damaged or overwritten.");
         }
@@ -254,6 +287,7 @@ public sealed partial class MainViewModel
             var result = await Task.Run(() => Recoverer.Save(list, target,
                 new Progress<(int Done, int Total, string Name)>(p => job.Update((double)p.Done / Math.Max(1, p.Total), L.T($"{Fmt.Count(p.Done)} von {Fmt.Count(p.Total)}", $"{Fmt.Count(p.Done)} of {Fmt.Count(p.Total)}"), p.Name)), cts.Token));
             LastTargetFolder = target;
+            _recovered = true;
             bool clean = result.Failed == 0 && result.Damaged == 0;
             Show(result.Failed == 0 && result.Damaged > 0
                     ? L.T($"{Fmt.Count(result.Saved)} gerettet, {Fmt.Count(result.Damaged)} davon beschädigt: {result.Errors.FirstOrDefault()}", $"{Fmt.Count(result.Saved)} recovered, {Fmt.Count(result.Damaged)} of them damaged: {result.Errors.FirstOrDefault()}")
@@ -287,7 +321,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void OpenTarget()
     {
-        if (Directory.Exists(LastTargetFolder)) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{LastTargetFolder}\"") { UseShellExecute = true });
+        if (Directory.Exists(LastTargetFolder)) Shell.Open(LastTargetFolder);
     }
 }
 

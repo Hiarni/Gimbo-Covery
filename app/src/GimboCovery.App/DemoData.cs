@@ -16,7 +16,7 @@ public sealed class DemoData
     public void Fill(MainViewModel vm)
     {
         void Src(SourceKind k, string title, string detail, FsType fs, double gb, string? root = null, bool trim = false) =>
-            vm.Sources.Add(new SourceRow { Kind = k, Title = title, Detail = detail, Fs = fs, Size = (long)(gb * 1e9), Root = root, TrimWarning = trim, Open = None });
+            vm.Sources.Add(new SourceRow { Kind = k, IsWhole = k == SourceKind.Disk, Title = title, Detail = detail, Fs = fs, Size = (long)(gb * 1e9), Root = root, TrimWarning = trim, Open = None });
         Src(SourceKind.Disk, "SanDisk Ultra USB 3.0", "USB · " + L.T("Wechseldatenträger", "removable"), FsType.Unknown, 64.0);
         Src(SourceKind.Volume, "USB-Stick (E:)", "", FsType.ExFat, 64.0, @"E:\");
         Src(SourceKind.Disk, "Samsung SSD 990 PRO 2TB", "NVMe · SSD", FsType.Unknown, 2000.4, trim: true);

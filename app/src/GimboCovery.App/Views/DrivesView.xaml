@@ -6,9 +6,6 @@
     xmlns:c="clr-namespace:GimboCovery.App.Controls"
     xmlns:l="clr-namespace:GimboCovery.App"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
-    <UserControl.InputBindings>
-        <KeyBinding Key="F5" Command="{Binding RefreshDrivesCommand}" />
-    </UserControl.InputBindings>
     <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
         <StackPanel RenderOptions.ClearTypeHint="Enabled" MaxWidth="{StaticResource PageMedium}" Margin="40,12,40,48">
             <DockPanel Margin="0,0,0,24">

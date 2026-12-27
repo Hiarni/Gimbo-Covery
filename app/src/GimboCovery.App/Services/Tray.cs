@@ -30,6 +30,8 @@ public sealed class Tray : IDisposable
     public Tray(MainViewModel vm, Action<string?> open, Action exit)
     {
         (_vm, _open, _exit) = (vm, open, exit);
+        // startet der Explorer neu, muss das Symbol neu hinein; ohne Freigabe erreicht seine Nachricht ein Programm mit Adminrechten nicht
+        ChangeWindowMessageFilter(RegisterWindowMessageW("TaskbarCreated"), 1);
         using var stream = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/GimboCovery-tray.ico")).Stream;
         _icon = new Forms.NotifyIcon { Icon = new System.Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize) };
         _icon.MouseClick += (_, e) =>
@@ -71,7 +73,11 @@ public sealed class Tray : IDisposable
 
     private void ShowCard(System.Drawing.Point at)
     {
-        _card ??= new TrayFlyout(_vm, _open);
+        if (_card is null)
+        {
+            _card = new TrayFlyout(_vm, _open);
+            _card.Closed += (_, _) => _card = null; // Alt+F4 schließt sie wirklich
+        }
         _card.ShowAt(at);
         TakeForeground(new WindowInteropHelper(_card).Handle);
     }
@@ -165,6 +171,8 @@ public sealed class Tray : IDisposable
     private static void TakeForeground(IntPtr hwnd) => SetForegroundWindow(hwnd);
 
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint RegisterWindowMessageW(string name);
+    [DllImport("user32.dll")] private static extern bool ChangeWindowMessageFilter(uint message, uint action);
 
     public void Dispose()
     {

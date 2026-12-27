@@ -45,6 +45,10 @@ public sealed partial class MainViewModel
             AdbPath = await Adb.DownloadAsync(http, new Progress<double>(p => job.Update(p, $"{p * 100:0} %", "dl.google.com")), cts.Token);
             await RefreshPhones();
         }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            Show(L.T("Abgebrochen.", "Cancelled."), Tone.Warn);
+        }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or OperationCanceledException)
         {
             Show(L.T("Download gescheitert: ", "Download failed: ") + ex.Message, Tone.Error);
@@ -94,7 +98,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task ScanPhone()
     {
-        if (AdbPath is not { } adb || Phone is not { State: "device" } phone || Waiting()) return;
+        if (AdbPath is not { } adb || Phone is not { State: "device" } phone || Waiting() || !MayDrop(L.T("Neu suchen", "Search again"))) return;
         ClearResults();
         ResultsTitle = L.T("Handy", "Phone") + " · " + PhoneName;
         ResultsDisks = [];
@@ -107,7 +111,7 @@ public sealed partial class MainViewModel
         var tick = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         tick.Tick += (_, _) =>
         {
-            Flush();
+            Flush(all: false);
             job.Update(fraction, L.T($"{Fmt.Count(ctx.Count)} Funde", $"{Fmt.Count(ctx.Count)} found"), stage);
         };
         tick.Start();
@@ -132,6 +136,7 @@ public sealed partial class MainViewModel
         finally
         {
             tick.Stop();
+            _longScan |= job.Duration >= TimeSpan.FromMinutes(1);
             job.End();
             cts.Dispose();
         }
