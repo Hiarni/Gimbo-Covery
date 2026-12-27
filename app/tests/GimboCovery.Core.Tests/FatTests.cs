@@ -30,16 +30,17 @@ public class FatTests
 
     private sealed class FatImage
     {
-        public readonly byte[] D = new byte[4096 * 512];
+        public readonly byte[] D;
         private readonly bool _fat32;
         private readonly int _reserved, _fatSectors;
         public readonly long RootOffset, DataOffset;
 
-        public FatImage(bool fat32)
+        public FatImage(bool fat32, int sectors = 4096)
         {
+            D = new byte[sectors * 512];
             _fat32 = fat32;
             _reserved = fat32 ? 32 : 1;
-            _fatSectors = fat32 ? 32 : 16;
+            _fatSectors = fat32 ? sectors / 128 : 16;
             int rootEntries = fat32 ? 0 : 512;
             var b = D.AsSpan(0, 512);
             b[0] = 0xEB;
@@ -50,7 +51,7 @@ public class FatTests
             BinaryPrimitives.WriteUInt16LittleEndian(b[17..], (ushort)rootEntries);
             if (fat32)
             {
-                BinaryPrimitives.WriteUInt32LittleEndian(b[32..], 4096);
+                BinaryPrimitives.WriteUInt32LittleEndian(b[32..], (uint)sectors);
                 BinaryPrimitives.WriteUInt32LittleEndian(b[36..], (uint)_fatSectors);
                 BinaryPrimitives.WriteUInt32LittleEndian(b[44..], 2);
                 "FAT32   "u8.CopyTo(b[82..]);
@@ -189,6 +190,45 @@ public class FatTests
     }
 
     [Fact]
+    public void Fat32_finds_the_start_cluster_whose_upper_half_windows_erased()
+    {
+        const uint high = 70_000;
+        var img = new FatImage(true, 150_000);
+        byte[] Jpg(byte seed) => [0xFF, 0xD8, 0xFF, 0xE0, .. Pattern(600, seed)];
+        byte[][] Erased(string name, byte attr, uint cluster, uint size)
+        {
+            var e = FatEntry(name, null, attr, cluster, size, true);
+            e[^1][20] = e[^1][21] = 0;
+            return e;
+        }
+        img.Put(img.Cl(high), Jpg(1));
+        img.Put(img.Cl(high - 65536), Pattern(600, 9)); // dort zeigt der Eintrag hin: Fremdes
+        img.Put(img.Cl(high + 10), Jpg(2));
+        img.Put(img.Cl(high + 10 - 65536), Jpg(3));
+        img.Dir(img.Cl(high + 20), FatEntry(".", null, 0x10, high + 20, 0, false), FatEntry("..", null, 0x10, 0, 0, false), Erased("INNEN   JPG", 0x20, high, 604));
+        img.Dir(img.RootOffset, Erased("EINDEUT JPG", 0x20, high, 604), Erased("ZWEI    JPG", 0x20, high + 10, 604), Erased("OHNE    DAT", 0x20, high, 604), Erased("ORDNER     ", 0x10, high + 20, 0));
+        var found = ScanAll(new MemoryDevice(img.D), FatScanner.Scan);
+        var one = found.Single(f => f.Name == "_INDEUT.JPG");
+        Assert.Equal(Chance.Good, one.Chance);
+        Assert.Equal(Jpg(1), ReadAll(one));
+        Assert.Equal(Chance.Unknown, found.Single(f => f.Name == "_WEI.JPG").Chance);
+        Assert.Equal(Chance.Unknown, found.Single(f => f.Name == "_HNE.DAT").Chance);
+        Assert.Equal(Jpg(1), ReadAll(found.Single(f => f.Name == "_NNEN.JPG")));
+    }
+
+    [Fact]
+    public void Fat_uses_the_second_table_when_the_first_is_unreadable()
+    {
+        var (img, _, _) = BuildFat(true);
+        var first = new Extent(32 * 512, 512);
+        var free = FatScanner.FreeRanges(new MemoryDevice(img.D));
+        Assert.Equal(free, FatScanner.FreeRanges(new BadDevice(img.D, first)));
+        var both = new BadDevice(img.D, first, new Extent(64 * 512, 512));
+        Assert.Null(FatScanner.FreeRanges(both));
+        Assert.DoesNotContain(ScanAll(both, FatScanner.Scan), f => f.Chance == Chance.Good);
+    }
+
+    [Fact]
     public void Fat_skips_deleted_folder_whose_cluster_was_reused()
     {
         var (img, _, _) = BuildFat(true);
@@ -271,6 +311,22 @@ public class FatTests
             for (int c = 0; c < 15 && k * 15 + c < name.Length; c++) BinaryPrimitives.WriteUInt16LittleEndian(set.AsSpan(at + 2 + c * 2), name[k * 15 + c]);
         }
         return set;
+    }
+
+    [Fact]
+    public void ExFat_does_not_rate_guesses_as_good()
+    {
+        var img = new ExFatImage();
+        // Kette 10 → 11 → abgerissen: die Lage der Datei ist nur noch geraten
+        img.SetFat(10, 0);
+        img.SetFat(4, 0xFFFFFFFF);
+        img.Put(img.Cl(4), [.. ExFatImage.Bitmap(), .. ExEntry("rest.dat", false, 10, 1000, false, true), .. ExEntry("ganz.dat", false, 20, 1000, true, true)]);
+        var found = ScanAll(new MemoryDevice(img.D), ExFatScanner.Scan).ToDictionary(f => f.Name, f => f.Chance);
+        Assert.Equal((Chance.Unknown, Chance.Good), (found["rest.dat"], found["ganz.dat"]));
+
+        var bad = new BadDevice(img.D, new Extent(img.Cl(2), 512));
+        Assert.Null(ExFatScanner.FreeRanges(bad));
+        Assert.All(ScanAll(bad, ExFatScanner.Scan), f => Assert.Equal(Chance.Unknown, f.Chance));
     }
 
     [Fact]

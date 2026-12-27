@@ -165,7 +165,7 @@ public sealed partial class MainViewModel : ObservableObject
                 Title = d.Model.Length > 0 ? d.Model : L.T($"Datenträger {d.Number}", $"Disk {d.Number}"),
                 Detail = string.Join(" · ", new[] { d.Bus, d.Ssd switch { true => "SSD", false => "HDD", _ => "" }, d.Removable ? L.T("Wechseldatenträger", "removable") : "" }.Where(s => s.Length > 0)),
                 Open = () => FileDevice.Open(d.Path),
-                DiskNumber = d.Number,
+                Disks = [d.Number],
                 Size = d.Size,
                 TrimWarning = d.Ssd == true && d.Trim,
             });
@@ -178,7 +178,7 @@ public sealed partial class MainViewModel : ObservableObject
                     Detail = v.IsSystem ? L.T("Windows-Laufwerk", "Windows drive") : "",
                     Open = v.Open,
                     Root = v.Root,
-                    DiskNumber = d.Number,
+                    Disks = v.Disks,
                     Fs = v.Fs,
                     Size = v.Size,
                     TrimWarning = d.Ssd == true && d.Trim,
@@ -241,7 +241,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty] private string _resultsTitle = "";
     /// <summary>Datenträger der Funde; Retten dorthin wird verhindert.</summary>
-    public int ResultsDisk { get; private set; } = -1;
+    public int[] ResultsDisks { get; private set; } = [];
 
     [RelayCommand]
     private Task QuickScan() => ScanAsync(deep: false);
@@ -255,7 +255,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (!deep && !CanQuick) return;
         ClearResults();
         ResultsTitle = (deep ? L.T("Tiefensuche", "Deep scan") : L.T("Schnellsuche", "Quick scan")) + " · " + src.Title;
-        ResultsDisk = src.DiskNumber;
+        ResultsDisks = src.Disks;
         Page = "found";
         _scanCts = new CancellationTokenSource();
         var job = StartJob(ResultsTitle, deep ? L.T("Tiefensuche", "Deep scan") : L.T("Schnellsuche", "Quick scan"), deep ? SymbolRegular.ScanText24 : SymbolRegular.Search24, () => _scanCts.Cancel());

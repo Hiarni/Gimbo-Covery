@@ -14,8 +14,10 @@ public static class Imager
         long bad0 = src.BadBytes, pos = 0, last = -1000;
         var buf = new byte[4 << 20];
         var part = targetFile + ".part";
-        using (var dst = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16))
+        src.Cancel = ct;
+        try
         {
+            using var dst = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16);
             while (pos < src.Length)
             {
                 ct.ThrowIfCancellationRequested();
@@ -29,6 +31,10 @@ public static class Imager
                     p?.Report((pos, src.Length, src.BadBytes - bad0));
                 }
             }
+        }
+        finally
+        {
+            src.Cancel = default;
         }
         File.Move(part, targetFile, overwrite: true);
         p?.Report((pos, src.Length, src.BadBytes - bad0));

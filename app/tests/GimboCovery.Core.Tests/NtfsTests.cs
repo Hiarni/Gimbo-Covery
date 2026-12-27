@@ -189,6 +189,60 @@ public class NtfsTests
     }
 
     [Fact]
+    public void ContentThatIsNotThereIsNotRatedGood()
+    {
+        var img = BuildImage();
+        void Put(int index, byte[] rec) => rec.CopyTo(img, MftLcn * Cluster + index * Rec);
+        var root = 5 | 5L << 48;
+        var hole = NonResData([(40, 2)], 6000);
+        // Lauf ohne Clusternummer = Loch (OneDrive „nur online“, compact /exe)
+        new byte[] { 0x02, 2, 0, 0 }.CopyTo(hole, 64);
+        Put(37, Record(0, 1, 0, FileName(root, 37, "online.jpg"), hole));
+        var efs = NonResData([(40, 2)], 6000);
+        efs[13] = 0x40;
+        Put(38, Record(0, 1, 0, FileName(root, 38, "geheim.docx"), efs));
+        var found = ScanAll(new MemoryDevice(img));
+        foreach (var name in new[] { "online.jpg", "geheim.docx" })
+        {
+            var f = Assert.Single(found, x => x.Name == name);
+            Assert.Equal(Chance.Poor, f.Chance);
+            Assert.NotEmpty(f.Note);
+        }
+    }
+
+    [Fact]
+    public void ScatteredFileIsJoinedFromItsRecords()
+    {
+        var img = BuildImage();
+        void Put(int index, byte[] rec) => rec.CopyTo(img, MftLcn * Cluster + index * Rec);
+        byte[] Later(byte[] a, long vcn)
+        {
+            BitConverter.GetBytes(vcn).CopyTo(a, 16);
+            return a;
+        }
+        var data = Enumerable.Range(0, 3 * Cluster).Select(i => (byte)(i * 3 + i / 256)).ToArray();
+        data.AsSpan(0, Cluster).CopyTo(img.AsSpan(41 * Cluster));
+        data.AsSpan(Cluster, Cluster).CopyTo(img.AsSpan(44 * Cluster));
+        data.AsSpan(2 * Cluster).CopyTo(img.AsSpan(42 * Cluster));
+        Put(37, Record(0, 3, 0, FileName(5 | 5L << 48, 37, "film.mp4")));
+        // Reihenfolge vertauscht, dazu ein Rest einer früheren Datei auf demselben Platz
+        Put(38, Record(0, 2, 37 | 2L << 48, Later(NonResData([(42, 1)], 0), 2)));
+        Put(39, Record(0, 2, 37 | 2L << 48, NonResData([(41, 1), (44, 1)], data.Length)));
+        Put(29, Record(0, 2, 37 | 9L << 48, NonResData([(46, 1)], 99)));
+        var f = Assert.Single(ScanAll(new MemoryDevice(img)), x => x.Name == "film.mp4");
+        Assert.Equal((data.Length, Chance.Good), (f.Size, f.Chance));
+        Assert.Equal(data, ReadAll(f));
+    }
+
+    [Fact]
+    public void UnreadableBitmapMeansUnknown()
+    {
+        var dev = new BadDevice(BuildImage(), new Extent(BitmapLcn * Cluster, 512));
+        Assert.Null(NtfsScanner.FreeRanges(dev));
+        Assert.Equal(Chance.Unknown, Assert.Single(ScanAll(dev), x => x.Name == "foto.jpg").Chance);
+    }
+
+    [Fact]
     public void FreeRangesFollowTheBitmap()
     {
         var free = NtfsScanner.FreeRanges(new MemoryDevice(BuildImage()));

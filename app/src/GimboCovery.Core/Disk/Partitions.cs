@@ -19,7 +19,10 @@ public sealed record Partition(int Index, long Offset, long Length, string Kind,
 public static class Partitions
 {
     /// <summary>MBR (mit erweiterten Partitionen) oder GPT; leer ohne Tabelle.</summary>
-    public static List<Partition> Read(BlockDevice disk)
+    public static List<Partition> Read(BlockDevice disk) => Read(disk, disk is FileDevice { IsDevice: true } d ? d.SectorSize : 512);
+
+    /// <summary>Der MBR zählt in Sektoren des Datenträgers (große USB-Platten: 4096 Byte).</summary>
+    internal static List<Partition> Read(BlockDevice disk, int sector)
     {
         var mbr = disk.Read(0, 512);
         if (mbr.Length < 512 || mbr[510] != 0x55 || mbr[511] != 0xAA) return [];
@@ -34,13 +37,13 @@ public static class Partitions
             long count = BinaryPrimitives.ReadUInt32LittleEndian(e[12..]);
             if (type == 0 || count == 0) continue;
             if (type == 0xEE) return Gpt(disk);
-            if (type is 0x05 or 0x0F or 0x85) Extended(disk, lba * 512, list);
-            else list.Add(new Partition(list.Count + 1, lba * 512, count * 512, MbrKind(type)));
+            if (type is 0x05 or 0x0F or 0x85) Extended(disk, lba * sector, sector, list);
+            else list.Add(new Partition(list.Count + 1, lba * sector, count * sector, MbrKind(type)));
         }
         return list;
     }
 
-    private static void Extended(BlockDevice disk, long baseOffset, List<Partition> list)
+    private static void Extended(BlockDevice disk, long baseOffset, long sector, List<Partition> list)
     {
         long ebr = baseOffset;
         for (int guard = 0; guard < 128; guard++)
@@ -51,10 +54,10 @@ public static class Partitions
             var e2 = s.AsSpan(462, 16);
             long count = BinaryPrimitives.ReadUInt32LittleEndian(e1[12..]);
             if (e1[4] != 0 && count > 0)
-                list.Add(new Partition(list.Count + 1, ebr + BinaryPrimitives.ReadUInt32LittleEndian(e1[8..]) * 512L, count * 512, MbrKind(e1[4])));
+                list.Add(new Partition(list.Count + 1, ebr + BinaryPrimitives.ReadUInt32LittleEndian(e1[8..]) * sector, count * sector, MbrKind(e1[4])));
             long next = BinaryPrimitives.ReadUInt32LittleEndian(e2[8..]);
             if (e2[4] == 0 || next == 0) return;
-            ebr = baseOffset + next * 512;
+            ebr = baseOffset + next * sector;
         }
     }
 

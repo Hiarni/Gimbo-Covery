@@ -97,7 +97,7 @@ public sealed partial class MainViewModel
         if (AdbPath is not { } adb || Phone is not { State: "device" } phone || Waiting()) return;
         ClearResults();
         ResultsTitle = L.T("Handy", "Phone") + " · " + PhoneName;
-        ResultsDisk = -1;
+        ResultsDisks = [];
         Page = "found";
         var cts = new CancellationTokenSource();
         var job = StartJob(ResultsTitle, L.T("Handysuche", "Phone scan"), SymbolRegular.Phone24, cts.Cancel);

@@ -20,6 +20,9 @@ public abstract class BlockDevice : IDisposable
     public virtual long BadBytes => Interlocked.Read(ref _bad);
     protected internal void AddBad(long n) => Interlocked.Add(ref _bad, n);
 
+    /// <summary>Bricht Leseversuche auf defekten Flächen ab, die sonst Minuten dauern; der laufende Vorgang setzt es und nimmt es wieder zurück.</summary>
+    public virtual CancellationToken Cancel { get; set; }
+
     /// <summary>Liest ab <paramref name="offset"/>; hinter dem Ende weniger (0 = Ende).</summary>
     public abstract int ReadAt(long offset, Span<byte> dest);
 
@@ -113,6 +116,7 @@ public sealed class FileDevice : BlockDevice
             int step = Math.Max(512, _align);
             for (int i = 0; i < span.Length; i += step)
             {
+                Cancel.ThrowIfCancellationRequested();
                 var s = span.Slice(i, Math.Min(step, span.Length - i));
                 try
                 {
@@ -127,8 +131,8 @@ public sealed class FileDevice : BlockDevice
         }
     }
 
-    /// <summary>Abgezogen oder nicht bereit (Windows-Fehler 21, 433, 1167): kein defekter Sektor, sondern Abbruch.</summary>
-    internal static bool Gone(IOException ex) => ex.HResult is unchecked((int)0x80070015) or unchecked((int)0x800701B1) or unchecked((int)0x8007048F);
+    /// <summary>Abgezogen, ausgeworfen oder nicht bereit: kein defekter Sektor, sondern Abbruch.</summary>
+    internal static bool Gone(IOException ex) => (ex.HResult & 0xFFFF0000) == 0x80070000 && (ex.HResult & 0xFFFF) is 21 or 433 or 1006 or 1110 or 1112 or 1167 or 1617;
 
     private void Fill(long pos, Span<byte> span)
     {
@@ -160,6 +164,7 @@ public sealed class SliceDevice(BlockDevice inner, long start, long length, bool
 
     /// <summary>Unlesbares zählt das Gerät darunter.</summary>
     public override long BadBytes => inner.BadBytes;
+    public override CancellationToken Cancel { get => inner.Cancel; set => inner.Cancel = value; }
 
     public override int ReadAt(long offset, Span<byte> dest)
     {
@@ -211,6 +216,9 @@ public sealed class ExtentStream : Stream
         Length = length;
     }
 
+    /// <summary>Beim Lesen dieser Datei als unlesbar gezählt.</summary>
+    public long BadBytes { get; private set; }
+
     public override long Length { get; }
     public override bool CanRead => true;
     public override bool CanSeek => true;
@@ -246,7 +254,9 @@ public sealed class ExtentStream : Stream
             if (_ext[i].Sparse) chunk[..n].Clear();
             else
             {
+                long bad = _dev.BadBytes;
                 int got = _dev.ReadAt(_ext[i].Offset + inExt, chunk[..n]);
+                BadBytes += _dev.BadBytes - bad;
                 if (got < n) chunk[got..n].Clear();
             }
             done += n;

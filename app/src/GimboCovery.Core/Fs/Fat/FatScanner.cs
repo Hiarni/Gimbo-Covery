@@ -19,6 +19,8 @@ public static class FatScanner
         public long DataOffset;
         public uint Clusters;
         public uint[] Fat = [];
+        /// <summary>Beide Tabellen haben unlesbare Stellen: was frei ist, ist nicht sicher bekannt.</summary>
+        public bool Damaged;
 
         public long Offset(uint c) => DataOffset + (c - 2L) * ClusterSize;
         public bool Valid(uint c) => c >= 2 && c < Clusters + 2L;
@@ -42,15 +44,18 @@ public static class FatScanner
             var (cl, path, deleted) = queue.Dequeue();
             ctx.Report(done / (double)(done + queue.Count + 1), L.T("Durchsucht die Ordner", "Scanning folders"));
             done++;
-            foreach (var e in Parse(ReadDir(vol, g, cl, deleted)))
+            foreach (var raw in Parse(ReadDir(vol, g, cl, deleted)))
             {
+                var e = raw;
+                // Windows löscht auf FAT32 die obere Hälfte der Clusternummer mit
+                bool sure = !(g.Type == FsType.Fat32 && e.Deleted && e.Cluster is > 0 and <= 0xFFFF && g.Clusters > 0xFFFF) || Locate(vol, g, ref e, ctx.Token);
                 if (e.Dir)
                 {
                     // gelöschter Ordner: nur, wenn sein Cluster noch frei ist, sonst liegt dort längst etwas anderes
                     if (g.Valid(e.Cluster) && (!e.Deleted || !g.Used(e.Cluster)) && seen.Add(e.Cluster))
                         queue.Enqueue((e.Cluster, FatCommon.Join(path, e.Name), deleted || e.Deleted));
                 }
-                else if ((e.Deleted || deleted) && e.Size <= vol.Length) ctx.Add(Make(vol, g, e, path));
+                else if ((e.Deleted || deleted) && e.Size <= vol.Length) ctx.Add(Make(vol, g, e, path, sure && !g.Damaged));
             }
         }
         ctx.Report(1, L.T("Durchsucht die Ordner", "Scanning folders"));
@@ -59,10 +64,37 @@ public static class FatScanner
     public static List<Extent>? FreeRanges(BlockDevice vol)
     {
         var g = Read(vol);
-        return g is null ? null : FatCommon.FreeRuns(g.Clusters, c => !g.Used(c), g.Offset, g.ClusterSize);
+        return g is null || g.Damaged ? null : FatCommon.FreeRuns(g.Clusters, c => !g.Used(c), g.Offset, g.ClusterSize);
     }
 
-    private static FoundFile Make(BlockDevice vol, Geo g, Entry e, string folder)
+    /// <summary>
+    /// Sucht den Startcluster unter allen, die zur unteren Hälfte passen: Ordner nennen ihn selbst („.“), Dateien erkennt man an der Signatur.
+    /// false = nicht eindeutig, dann bleibt es bei der Nummer im Eintrag.
+    /// </summary>
+    private static bool Locate(BlockDevice vol, Geo g, ref Entry e, CancellationToken ct)
+    {
+        if (e.Size == 0 && !e.Dir) return true;
+        // shortcut: bis 128 Leseversuche je Datei (reicht bis 256 GB bei 32-KB-Clustern), darüber gilt sie als unsicher
+        if (g.Clusters >> 16 > 128) return false;
+        string ext = Path.GetExtension(e.Name).TrimStart('.').ToLowerInvariant();
+        uint found = 0;
+        for (uint c = e.Cluster; g.Valid(c); c += 0x10000)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (g.Used(c)) continue;
+            var d = vol.Read(g.Offset(c), 512);
+            if (e.Dir ? !LooksLikeFirstCluster(d) || ClusterOf(d) != c : !FatCommon.Fits(ext, d)) continue;
+            if (found != 0) return false;
+            found = c;
+        }
+        if (found == 0) return false;
+        e = e with { Cluster = found };
+        return true;
+    }
+
+    private static uint ClusterOf(ReadOnlySpan<byte> e) => BinaryPrimitives.ReadUInt16LittleEndian(e[26..]) | ((uint)BinaryPrimitives.ReadUInt16LittleEndian(e[20..]) << 16);
+
+    private static FoundFile Make(BlockDevice vol, Geo g, Entry e, string folder, bool sure)
     {
         long needed = (e.Size + g.ClusterSize - 1) / g.ClusterSize;
         // die FAT-Kette ist nach dem Löschen genullt: zusammenhängend ab dem Startcluster annehmen
@@ -77,7 +109,7 @@ public static class FatScanner
             Size = e.Size,
             Modified = e.Modified,
             Origin = Origin.Deleted,
-            Chance = FatCommon.ChanceOf(clusters, needed, g.Used),
+            Chance = FatCommon.ChanceOf(clusters, needed, g.Used, sure),
             Open = () => vol.Open(extents, e.Size),
         };
     }
@@ -107,7 +139,15 @@ public static class FatScanner
         g.Clusters = (uint)Math.Clamp(Math.Min((total - (g.DataOffset / bps)) / spc, fitInFat), 0, 0x0FFFFFF5);
         // shortcut: ganze FAT im Speicher (FAT32 mit 2 TB und 32-KB-Clustern: 256 MB); bei Bedarf stückweise lesen
         long entries = g.Clusters + 2L;
-        var raw = vol.Read((long)reserved * bps, (int)Math.Min(fatSize * bps, (entries * bits + 7) / 8));
+        byte[] raw = [];
+        g.Damaged = true;
+        for (int i = 0; i < Math.Max(1, fats) && g.Damaged; i++)
+        {
+            // unlesbare Stellen kämen als „frei“ an: dann die zweite Tabelle nehmen
+            long bad = vol.BadBytes;
+            raw = vol.Read((reserved + i * fatSize) * bps, (int)Math.Min(fatSize * bps, (entries * bits + 7) / 8));
+            g.Damaged = vol.BadBytes != bad;
+        }
         g.Fat = new uint[entries];
         for (long c = 0; c < entries; c++)
         {
@@ -209,8 +249,7 @@ public static class FatScanner
             }
             if (deleted && longName is null) first = (byte)'_';
             string name = longName is { Length: > 0 } ? longName : ShortName(first, e);
-            uint cluster = BinaryPrimitives.ReadUInt16LittleEndian(e[26..]) | ((uint)BinaryPrimitives.ReadUInt16LittleEndian(e[20..]) << 16);
-            list.Add(new Entry(name, (attr & 0x10) != 0, deleted, cluster, BinaryPrimitives.ReadUInt32LittleEndian(e[28..]),
+            list.Add(new Entry(name, (attr & 0x10) != 0, deleted, ClusterOf(e), BinaryPrimitives.ReadUInt32LittleEndian(e[28..]),
                 FatCommon.DosTime(BinaryPrimitives.ReadUInt16LittleEndian(e[24..]), BinaryPrimitives.ReadUInt16LittleEndian(e[22..]))));
         }
         return list;

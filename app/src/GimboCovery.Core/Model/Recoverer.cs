@@ -1,18 +1,21 @@
+using GimboCovery.Core.Disk;
 using GimboCovery.Core.Util;
 
 namespace GimboCovery.Core.Model;
 
-public sealed record RecoverResult(int Saved, int Failed, long Bytes, List<string> Errors);
+/// <summary>Damaged: gespeichert, aber mit unlesbaren Stellen (Nullen).</summary>
+public sealed record RecoverResult(int Saved, int Failed, long Bytes, List<string> Errors, int Damaged = 0);
 
 /// <summary>Speichert Funde in einen Zielordner: je Herkunft ein Unterordner, darin die alten Ordner, nie etwas überschreiben.</summary>
 public static class Recoverer
 {
     public static RecoverResult Save(IReadOnlyList<FoundFile> files, string target, IProgress<(int Done, int Total, string Name)>? progress = null, CancellationToken ct = default)
     {
-        int saved = 0, failed = 0;
+        int saved = 0, failed = 0, damaged = 0;
         long bytes = 0;
         var errors = new List<string>();
         var buf = new byte[1 << 20];
+        string? real = null;
         for (int i = 0; i < files.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
@@ -25,11 +28,16 @@ public static class Recoverer
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 path = Unique(path);
                 // erst unter .part schreiben: bei Abbruch oder Absturz sieht nichts Halbes wie gerettet aus
-                part = path + ".part";
-                long written = 0;
+                var tmp = Unique(path + ".part");
+                long written = 0, bad;
                 using (var src = f.Open())
-                using (var dst = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
+                using (var dst = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16))
                 {
+                    part = tmp;
+                    // eine Verknüpfung im Zielordner darf nicht hinausführen: die App schreibt mit Adminrechten
+                    real ??= RealFolder(target);
+                    if (Native.FinalPath(dst.SafeFileHandle) is { } at && !at.StartsWith(real, StringComparison.OrdinalIgnoreCase))
+                        throw new IOException(L.T("Der Unterordner führt aus dem Zielordner hinaus.", "The subfolder leads out of the target folder."));
                     int n;
                     while ((n = src.Read(buf, 0, buf.Length)) > 0)
                     {
@@ -37,6 +45,7 @@ public static class Recoverer
                         dst.Write(buf, 0, n);
                         written += n;
                     }
+                    bad = (src as ExtentStream)?.BadBytes ?? 0;
                 }
                 // zu kurz (Handy abgesteckt, Datei inzwischen weg): nicht als gerettet zählen
                 if (f.Size > 0 && written != f.Size)
@@ -46,6 +55,9 @@ public static class Recoverer
                 part = "";
                 bytes += written;
                 saved++;
+                if (bad == 0) continue;
+                damaged++;
+                if (errors.Count < 50) errors.Add($"{f.FullPath}: " + L.T($"{Fmt.Bytes(bad)} unlesbar", $"{Fmt.Bytes(bad)} unreadable"));
             }
             catch (OperationCanceledException)
             {
@@ -60,7 +72,14 @@ public static class Recoverer
             }
         }
         progress?.Report((files.Count, files.Count, ""));
-        return new RecoverResult(saved, failed, bytes, errors);
+        return new RecoverResult(saved, failed, bytes, errors, damaged);
+    }
+
+    private static string RealFolder(string target)
+    {
+        Directory.CreateDirectory(target);
+        using var h = Native.OpenPath(target);
+        return h.IsInvalid || Native.FinalPath(h) is not { } p ? "" : p.TrimEnd('\\') + "\\";
     }
 
     /// <summary>Namen kommen von einem fremden Datenträger: bereinigen (kein „..“, keine verbotenen Zeichen).</summary>
@@ -86,17 +105,19 @@ public static class Recoverer
         // Windows-Gerätenamen (CON, NUL, COM1 …) als Dateiname gehen nicht
         var stem = Path.GetFileNameWithoutExtension(s).ToUpperInvariant();
         if (stem is "CON" or "PRN" or "AUX" or "NUL" || (stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && char.IsDigit(stem[3]))) s = "_" + s;
-        return s.Length > 200 ? s[..200] : s;
+        if (s.Length <= 200) return s;
+        var ext = Path.GetExtension(s) is { Length: <= 20 } e ? e : "";
+        return s[..(200 - ext.Length)].TrimEnd(' ', '.') + ext;
     }
 
     private static string Unique(string path)
     {
-        if (!File.Exists(path)) return path;
+        if (!Path.Exists(path)) return path;
         string dir = Path.GetDirectoryName(path)!, stem = Path.GetFileNameWithoutExtension(path), ext = Path.GetExtension(path);
         for (int i = 2; ; i++)
         {
             var p = Path.Combine(dir, $"{stem} ({i}){ext}");
-            if (!File.Exists(p)) return p;
+            if (!Path.Exists(p)) return p;
         }
     }
 

@@ -22,8 +22,8 @@ public sealed partial class SourceRow : ObservableObject
     public required Func<BlockDevice> Open { get; init; }
     /// <summary>Nur mit Laufwerksbuchstaben; dann gibt es auch Papierkorb und Schattenkopien.</summary>
     public string? Root { get; init; }
-    /// <summary>-1 bei Abbildern.</summary>
-    public int DiskNumber { get; init; } = -1;
+    /// <summary>Datenträger, auf denen die Quelle liegt; leer bei Abbildern.</summary>
+    public int[] Disks { get; init; } = [];
     public FsType Fs { get; init; }
     public long Size { get; init; }
     /// <summary>SSD mit TRIM: gelöschte Bereiche sind meist schon geleert.</summary>

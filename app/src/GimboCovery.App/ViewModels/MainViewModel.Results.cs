@@ -215,6 +215,19 @@ public sealed partial class MainViewModel
         return (null, null);
     }
 
+    /// <summary>Schreiben auf den Quelldatenträger überschriebe genau die Bereiche, aus denen gerettet wird; ist er nicht festzustellen, entscheidet der Benutzer.</summary>
+    private async Task<bool> MayWriteTo(string path, int[] source)
+    {
+        if (source.Length == 0) return true;
+        var same = await Task.Run(() => Drives.IsOn(path, source));
+        if (same == true)
+            Show(L.T("Bitte ein anderes Laufwerk wählen: auf denselben Datenträger zu schreiben kann die gesuchten Daten überschreiben.",
+                     "Please choose another drive: writing to the same disk can overwrite the data you are looking for."), Tone.Error);
+        return same is { } s ? !s : Dialog.Ask(L.T("Es lässt sich nicht feststellen, ob dieser Ordner auf dem durchsuchten Laufwerk liegt. Dann könnte das Schreiben die gesuchten Daten zerstören.",
+                                                   "It cannot be determined whether this folder is on the searched drive. If it is, writing could destroy the data you are looking for."),
+            L.T("Trotzdem verwenden", "Use anyway"), L.T("Abbrechen", "Cancel"));
+    }
+
     [RelayCommand]
     private async Task Recover()
     {
@@ -229,29 +242,29 @@ public sealed partial class MainViewModel
         };
         if (App.Demo is not null || dlg.ShowDialog() != true) return;
         var target = dlg.FolderName;
-        // Retten auf denselben Datenträger überschriebe genau die Bereiche, aus denen gerettet wird
-        if (ResultsDisk >= 0 && Drives.DiskOf(target) == ResultsDisk)
-        {
-            Show(L.T("Bitte ein anderes Laufwerk wählen: Retten auf denselben Datenträger kann die gesuchten Daten überschreiben.",
-                     "Please choose another drive: recovering to the same disk can overwrite the data you are looking for."), Tone.Error);
-            return;
-        }
+        if (!await MayWriteTo(target, ResultsDisks) || Waiting()) return;
         Settings.LastTarget = target;
         SaveSettings();
         var cts = new CancellationTokenSource();
+        var dev = _resultsDev;
+        if (dev is not null) dev.Cancel = cts.Token;
         var job = StartJob(L.T($"Rettet {Fmt.Count(list.Count)} Dateien", $"Recovering {Fmt.Count(list.Count)} files"), L.T("Retten", "Recovery"), SymbolRegular.ArrowDownload24, cts.Cancel);
         try
         {
             var result = await Task.Run(() => Recoverer.Save(list, target,
                 new Progress<(int Done, int Total, string Name)>(p => job.Update((double)p.Done / Math.Max(1, p.Total), L.T($"{Fmt.Count(p.Done)} von {Fmt.Count(p.Total)}", $"{Fmt.Count(p.Done)} of {Fmt.Count(p.Total)}"), p.Name)), cts.Token));
             LastTargetFolder = target;
-            Show(result.Failed == 0
+            bool clean = result.Failed == 0 && result.Damaged == 0;
+            Show(result.Failed == 0 && result.Damaged > 0
+                    ? L.T($"{Fmt.Count(result.Saved)} gerettet, {Fmt.Count(result.Damaged)} davon beschädigt: {result.Errors.FirstOrDefault()}", $"{Fmt.Count(result.Saved)} recovered, {Fmt.Count(result.Damaged)} of them damaged: {result.Errors.FirstOrDefault()}")
+                    : result.Failed == 0
                     ? L.T($"{Fmt.Count(result.Saved)} Dateien gerettet ({Fmt.Bytes(result.Bytes)}).", $"{Fmt.Count(result.Saved)} files recovered ({Fmt.Bytes(result.Bytes)}).")
                     : L.T($"{Fmt.Count(result.Saved)} gerettet, {Fmt.Count(result.Failed)} nicht: {result.Errors.FirstOrDefault()}", $"{Fmt.Count(result.Saved)} recovered, {Fmt.Count(result.Failed)} failed: {result.Errors.FirstOrDefault()}"),
-                 result.Failed == 0 ? Tone.Ok : Tone.Warn);
+                 clean ? Tone.Ok : Tone.Warn);
             Finish(job, L.T("Gerettet", "Recovered"), L.T($"{Fmt.Count(result.Saved)} Dateien ({Fmt.Bytes(result.Bytes)}) liegen im Zielordner", $"{Fmt.Count(result.Saved)} files ({Fmt.Bytes(result.Bytes)}) are in the target folder")
-                    + (result.Failed == 0 ? "" : L.T($", {Fmt.Count(result.Failed)} gingen nicht", $", {Fmt.Count(result.Failed)} failed")),
-                result.Failed == 0 ? Tone.Ok : Tone.Warn, L.T("Ordner öffnen", "Open folder"), OpenTarget, opensWindow: false);
+                    + (result.Failed == 0 ? "" : L.T($", {Fmt.Count(result.Failed)} gingen nicht", $", {Fmt.Count(result.Failed)} failed"))
+                    + (result.Damaged == 0 ? "" : L.T($", {Fmt.Count(result.Damaged)} mit unlesbaren Stellen", $", {Fmt.Count(result.Damaged)} with unreadable parts")),
+                clean ? Tone.Ok : Tone.Warn, L.T("Ordner öffnen", "Open folder"), OpenTarget, opensWindow: false);
         }
         catch (OperationCanceledException)
         {
@@ -259,6 +272,7 @@ public sealed partial class MainViewModel
         }
         finally
         {
+            if (dev is not null) dev.Cancel = default;
             job.End();
             cts.Dispose();
         }

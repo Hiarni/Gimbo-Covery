@@ -27,23 +27,28 @@ public static class RecycleBin
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
             foreach (var i in infos)
             {
-                Info? info;
-                try { info = Parse(File.ReadAllBytes(i)); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
-                if (info is null) continue;
-                var r = Path.Combine(sids[s], "$R" + Path.GetFileName(i)[2..]);
-                var orig = info.OriginalPath;
-                var rel = orig[(Path.GetPathRoot(orig)?.Length ?? 0)..].TrimStart('\\');
-                if (File.Exists(r)) Add(ctx, r, Path.GetDirectoryName(rel) ?? "", Path.GetFileName(rel), info.Deleted);
-                else if (Directory.Exists(r))
-                {
-                    var opts = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
-                    foreach (var f in Directory.EnumerateFiles(r, "*", opts))
-                    {
-                        var sub = Path.GetDirectoryName(Path.GetRelativePath(r, f)) ?? "";
-                        Add(ctx, f, Path.Join(rel, sub).TrimEnd('\\'), Path.GetFileName(f), info.Deleted);
-                    }
-                }
+                ctx.Token.ThrowIfCancellationRequested();
+                try { Entry(sids[s], i, ctx); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // nur dieser Eintrag fehlt
+            }
+        }
+    }
+
+    private static void Entry(string sid, string i, ScanContext ctx)
+    {
+        if (Parse(File.ReadAllBytes(i)) is not { } info) return;
+        var r = Path.Combine(sid, "$R" + Path.GetFileName(i)[2..]);
+        var orig = info.OriginalPath;
+        var rel = orig[(Path.GetPathRoot(orig)?.Length ?? 0)..].TrimStart('\\');
+        if (File.Exists(r)) Add(ctx, r, Path.GetDirectoryName(rel) ?? "", Path.GetFileName(rel), info.Deleted);
+        else if (Directory.Exists(r))
+        {
+            var opts = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            foreach (var f in Directory.EnumerateFiles(r, "*", opts))
+            {
+                ctx.Token.ThrowIfCancellationRequested();
+                var sub = Path.GetDirectoryName(Path.GetRelativePath(r, f)) ?? "";
+                Add(ctx, f, Path.Join(rel, sub).TrimEnd('\\'), Path.GetFileName(f), info.Deleted);
             }
         }
     }
@@ -51,6 +56,7 @@ public static class RecycleBin
     private static void Add(ScanContext ctx, string file, string folder, string name, DateTime deleted)
     {
         var fi = new FileInfo(file);
+        if (!fi.Exists) return; // inzwischen geleert
         ctx.Add(new FoundFile
         {
             Name = name,

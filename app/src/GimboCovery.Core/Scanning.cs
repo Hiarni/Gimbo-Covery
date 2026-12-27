@@ -13,20 +13,28 @@ public static class Scanning
     /// <summary>Dateisystem; mit <paramref name="root"/> auch Papierkorb und Schattenkopien.</summary>
     public static void Quick(BlockDevice vol, string? root, ScanContext ctx)
     {
-        var fs = Partitions.Detect(vol);
-        // Dateisystem 0–80 %, Papierkorb bis 85 %, Schattenkopien bis 100 %
-        var part = Part(ctx, 0, root is null ? 1 : 0.8);
-        switch (fs)
+        vol.Cancel = ctx.Token;
+        try
         {
-            case FsType.Ntfs:
-                NtfsScanner.Scan(vol, part);
-                break;
-            case FsType.Fat12 or FsType.Fat16 or FsType.Fat32:
-                FatScanner.Scan(vol, part);
-                break;
-            case FsType.ExFat:
-                ExFatScanner.Scan(vol, part);
-                break;
+            var fs = Partitions.Detect(vol);
+            // Dateisystem 0–80 %, Papierkorb bis 85 %, Schattenkopien bis 100 %
+            var part = Part(ctx, 0, root is null ? 1 : 0.8);
+            switch (fs)
+            {
+                case FsType.Ntfs:
+                    NtfsScanner.Scan(vol, part);
+                    break;
+                case FsType.Fat12 or FsType.Fat16 or FsType.Fat32:
+                    FatScanner.Scan(vol, part);
+                    break;
+                case FsType.ExFat:
+                    ExFatScanner.Scan(vol, part);
+                    break;
+            }
+        }
+        finally
+        {
+            vol.Cancel = default;
         }
         if (root is null) return;
         ctx.Token.ThrowIfCancellationRequested();
@@ -37,7 +45,12 @@ public static class Scanning
     }
 
     /// <summary>Bei bekanntem Dateisystem nur im freien Platz: vorhandene Dateien braucht niemand doppelt.</summary>
-    public static void Deep(BlockDevice dev, ScanContext ctx, bool freeOnly = true) => Carver.Scan(dev, ctx, freeOnly ? FreeRanges(dev) : null);
+    public static void Deep(BlockDevice dev, ScanContext ctx, bool freeOnly = true)
+    {
+        dev.Cancel = ctx.Token;
+        try { Carver.Scan(dev, ctx, freeOnly ? FreeRanges(dev) : null); }
+        finally { dev.Cancel = default; }
+    }
 
     public static List<Extent>? FreeRanges(BlockDevice vol) => Partitions.Detect(vol) switch
     {

@@ -24,19 +24,9 @@ public sealed partial class MainViewModel
         };
         if (App.Demo is not null || dlg.ShowDialog() != true) return;
         var file = dlg.FileName;
-        if (src.DiskNumber >= 0 && Drives.DiskOf(file) == src.DiskNumber)
-        {
-            Show(L.T("Das Abbild muss auf einem anderen Datenträger liegen.", "The image must be on another disk."), Tone.Error);
-            return;
-        }
-        var drive = new DriveInfo(Path.GetPathRoot(file)!);
-        if (drive.IsReady && drive.AvailableFreeSpace < src.Size)
-        {
-            Show(L.T($"Zu wenig Platz: das Abbild braucht {Fmt.Bytes(src.Size)}, frei sind {Fmt.Bytes(drive.AvailableFreeSpace)}.",
-                     $"Not enough space: the image needs {Fmt.Bytes(src.Size)}, {Fmt.Bytes(drive.AvailableFreeSpace)} are free."), Tone.Error);
-            return;
-        }
-        Settings.LastImageFolder = Path.GetDirectoryName(file) ?? "";
+        if (!await MayWriteTo(file, src.Disks) || Waiting()) return;
+        var folder = Path.GetDirectoryName(file) ?? "";
+        Settings.LastImageFolder = folder;
         SaveSettings();
         var cts = new CancellationTokenSource();
         var job = StartJob(L.T($"Legt ein Abbild von {src.Title} an", $"Creating an image of {src.Title}"), L.T("Abbild", "Image"), SymbolRegular.Copy24, cts.Cancel);
@@ -45,6 +35,9 @@ public sealed partial class MainViewModel
             var r = await Task.Run(() =>
             {
                 using var dev = src.Open();
+                if (Drives.FreeSpace(folder) is { } free && free < dev.Length)
+                    throw new IOException(L.T($"Zu wenig Platz: das Abbild braucht {Fmt.Bytes(dev.Length)}, frei sind {Fmt.Bytes(free)}.",
+                                              $"Not enough space: the image needs {Fmt.Bytes(dev.Length)}, {Fmt.Bytes(free)} are free."));
                 return Imager.Copy(dev, file, new Progress<(long Done, long Total, long Bad)>(p =>
                 {
                     job.Update((double)p.Done / Math.Max(1, p.Total), $"{Fmt.Bytes(p.Done)} / {Fmt.Bytes(p.Total)}");

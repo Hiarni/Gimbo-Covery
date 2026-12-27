@@ -30,6 +30,8 @@ public sealed class VolumeEntry
     public long Offset { get; init; } = -1;
     public long Size { get; init; }
     public bool IsSystem { get; init; }
+    /// <summary>Alle Datenträger, über die sich das Volume verteilt.</summary>
+    public int[] Disks { get; init; } = [];
 
     /// <summary>Nur lesend: über \\.\E: oder als Ausschnitt des Datenträgers.</summary>
     public BlockDevice Open()
@@ -50,15 +52,13 @@ public static unsafe class Drives
             using var h = Native.Query(@"\\.\PhysicalDrive" + n);
             if (h.IsInvalid) continue;
             var (bus, model) = Describe(h);
-            long size = 0;
-            try { size = Native.DeviceLength(h); } catch (IOException) { }
             bool? seek = Bool(h, 7);
             disks.Add(new DiskInfo
             {
                 Number = n,
                 Bus = bus,
                 Model = model,
-                Size = size,
+                Size = Native.DiskLength(h),
                 Ssd = seek is { } s ? !s : bus == "NVMe" ? true : null,
                 Trim = Bool(h, 8) == true,
             });
@@ -71,8 +71,8 @@ public static unsafe class Drives
             string root = d.Name;
             using var h = Native.Query(@"\\.\" + root[..2]);
             if (h.IsInvalid) continue;
-            var (disk, offset, length) = Extents(h);
-            var owner = disks.FirstOrDefault(x => x.Number == disk);
+            var (on, offset, length) = Extents(h);
+            var owner = on.Length == 0 ? null : disks.FirstOrDefault(x => x.Number == on[0]);
             if (owner is null) continue;
             string label = "", fs = "";
             try
@@ -100,6 +100,7 @@ public static unsafe class Drives
                 Offset = offset,
                 Size = length,
                 IsSystem = sys.StartsWith(root, StringComparison.OrdinalIgnoreCase),
+                Disks = on,
             });
         }
 
@@ -115,7 +116,7 @@ public static unsafe class Drives
                     var fs = Partitions.Detect(dev.Slice(p.Offset, p.Length));
                     // EFI, MSR, Wiederherstellung: für Nutzer uninteressant, solange dort kein bekanntes Dateisystem liegt
                     if (fs == FsType.Unknown && p.Kind is "EFI" or "MSR") continue;
-                    disk.Volumes.Add(new VolumeEntry { Disk = disk, Offset = p.Offset, Size = p.Length, Fs = fs, Label = p.Name.Length > 0 ? p.Name : p.Kind });
+                    disk.Volumes.Add(new VolumeEntry { Disk = disk, Offset = p.Offset, Size = p.Length, Fs = fs, Label = p.Name.Length > 0 ? p.Name : p.Kind, Disks = [disk.Number] });
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -127,23 +128,60 @@ public static unsafe class Drives
         return disks;
     }
 
-    /// <summary>Datenträgernummer eines Ordners (für „nicht auf dasselbe Laufwerk retten“); -1 = unbekannt.</summary>
-    public static int DiskOf(string path)
+    /// <summary>
+    /// Landet Geschriebenes auf einem dieser Datenträger? (für „nicht auf dasselbe Laufwerk retten“) null = lässt sich nicht feststellen.
+    /// Gefragt wird, wo der Ordner wirklich liegt: hinter eingehängten Ordnern, Verknüpfungen, SUBST-Laufwerken und Freigaben des eigenen PCs.
+    /// </summary>
+    public static bool? IsOn(string path, IReadOnlyCollection<int> disks)
     {
-        var root = System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(path));
-        if (root is null || root.Length < 2 || root[1] != ':') return -1;
-        using var h = Native.Query(@"\\.\" + root[..2]);
-        return h.IsInvalid ? -1 : Extents(h).Disk;
+        var p = System.IO.Path.GetFullPath(path);
+        while (!Directory.Exists(p) && !File.Exists(p))
+        {
+            if (System.IO.Path.GetDirectoryName(p) is not { } up) return null;
+            p = up;
+        }
+        using var h = Native.OpenPath(p);
+        if (h.IsInvalid) return null;
+        if (Native.FinalPath(h, guid: true) is { } real && real.IndexOf('}') is var end and > 0)
+        {
+            using var vol = Native.Query(real[..(end + 1)]);
+            var on = vol.IsInvalid ? [] : Extents(vol).Disks;
+            return on.Length == 0 ? null : on.Any(disks.Contains);
+        }
+        const string unc = @"\\?\UNC\";
+        if (Native.FinalPath(h) is { } net && net.StartsWith(unc, StringComparison.OrdinalIgnoreCase))
+            return IsThisPc(net[unc.Length..].Split('\\')[0]) ? null : false;
+        return null;
     }
 
-    private static (int Disk, long Offset, long Length) Extents(SafeFileHandle vol)
+    private static bool IsThisPc(string host)
     {
-        byte* buf = stackalloc byte[256];
-        // über mehrere Platten verteilte Volumes: die erste zählt (MORE_DATA liefert sie trotzdem)
-        if (!Native.DeviceIoControl(vol, Native.IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, null, 0, buf, 256, out _, IntPtr.Zero)
-            && Marshal.GetLastPInvokeError() != Native.ERROR_MORE_DATA) return (-1, -1, 0);
-        if (*(int*)buf < 1) return (-1, -1, 0);
-        return (*(int*)(buf + 8), *(long*)(buf + 16), *(long*)(buf + 24));
+        if (host.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase) || host.Equals("localhost", StringComparison.OrdinalIgnoreCase)) return true;
+        try
+        {
+            var own = System.Net.Dns.GetHostAddresses(System.Net.Dns.GetHostName());
+            return System.Net.Dns.GetHostAddresses(host).Any(a => System.Net.IPAddress.IsLoopback(a) || own.Contains(a));
+        }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or ArgumentException)
+        {
+            return true; // nicht auszuschließen: lieber nachfragen
+        }
+    }
+
+    /// <summary>Freier Platz am Ziel, auch im Netz; null = unbekannt.</summary>
+    public static long? FreeSpace(string folder) => Native.GetDiskFreeSpaceExW(folder.TrimEnd('\\') + "\\", out ulong free, out _, out _) ? (long)Math.Min(free, long.MaxValue) : null;
+
+    private static (int[] Disks, long Offset, long Length) Extents(SafeFileHandle vol)
+    {
+        const int size = 8 + 24 * 128;
+        byte* buf = stackalloc byte[size];
+        if (!Native.DeviceIoControl(vol, Native.IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, null, 0, buf, size, out _, IntPtr.Zero)
+            && Marshal.GetLastPInvokeError() != Native.ERROR_MORE_DATA) return ([], -1, 0);
+        int n = Math.Min(*(int*)buf, 128);
+        if (n < 1) return ([], -1, 0);
+        var disks = new int[n];
+        for (int i = 0; i < n; i++) disks[i] = *(int*)(buf + 8 + 24 * i);
+        return ([.. disks.Distinct()], *(long*)(buf + 16), *(long*)(buf + 24));
     }
 
     /// <summary>Storage-Property 7 (Suchzeit = Festplatte) oder 8 (TRIM).</summary>

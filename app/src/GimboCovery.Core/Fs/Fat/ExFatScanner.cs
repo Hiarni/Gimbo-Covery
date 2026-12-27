@@ -16,6 +16,7 @@ public static class ExFatScanner
         public uint Clusters;
         public uint Root;
         public uint[] Fat = [];
+        /// <summary>Leer, wenn unlesbar oder nicht gefunden: dann ist nicht bekannt, was frei ist.</summary>
         public byte[] Bitmap = [];
 
         public long Offset(uint c) => HeapOffset + (c - 2L) * ClusterSize;
@@ -38,7 +39,7 @@ public static class ExFatScanner
             var (dir, path, deleted) = queue.Dequeue();
             ctx.Report(done / (double)(done + queue.Count + 1), L.T("Durchsucht die Ordner", "Scanning folders"));
             done++;
-            var data = dir.Cluster == g.Root && path.Length == 0 ? ReadChain(vol, g, g.Root) : ReadAll(vol, g, Layout(g, dir));
+            var data = dir.Cluster == g.Root && path.Length == 0 ? ReadChain(vol, g, g.Root) : ReadAll(vol, g, Layout(g, dir, out _));
             // gelöschter Ordner: sein erster Eintrag muss ein Dateisatz sein, sonst liegt dort etwas anderes
             if (deleted && (data.Length == 0 || (data[0] & 0x7F) != 0x05)) continue;
             foreach (var e in Parse(data))
@@ -57,12 +58,12 @@ public static class ExFatScanner
     public static List<Extent>? FreeRanges(BlockDevice vol)
     {
         var g = Read(vol);
-        return g is null ? null : FatCommon.FreeRuns(g.Clusters, c => !g.Used(c), g.Offset, g.ClusterSize);
+        return g is null || g.Bitmap.Length == 0 ? null : FatCommon.FreeRuns(g.Clusters, c => !g.Used(c), g.Offset, g.ClusterSize);
     }
 
     private static FoundFile Make(BlockDevice vol, Geo g, Entry e, string folder)
     {
-        var clusters = Layout(g, e);
+        var clusters = Layout(g, e, out bool guessed);
         var extents = FatCommon.Extents(clusters, g.Offset, g.ClusterSize);
         return new FoundFile
         {
@@ -71,14 +72,15 @@ public static class ExFatScanner
             Size = e.Size,
             Modified = e.Modified,
             Origin = Origin.Deleted,
-            Chance = FatCommon.ChanceOf(clusters, (e.Size + g.ClusterSize - 1) / g.ClusterSize, g.Used),
+            Chance = FatCommon.ChanceOf(clusters, (e.Size + g.ClusterSize - 1) / g.ClusterSize, g.Used, sure: !guessed && g.Bitmap.Length > 0),
             Open = () => vol.Open(extents, e.Size),
         };
     }
 
     /// <summary>Cluster einer Datei: ohne FAT-Kette zusammenhängend; mit Kette diese, wenn sie genau passt, sonst ebenfalls zusammenhängend.</summary>
-    private static List<uint> Layout(Geo g, Entry e)
+    private static List<uint> Layout(Geo g, Entry e, out bool guessed)
     {
+        guessed = false;
         long needed = (e.Size + g.ClusterSize - 1) / g.ClusterSize;
         var list = new List<uint>();
         if (!g.Valid(e.Cluster) || needed == 0) return list;
@@ -92,6 +94,7 @@ public static class ExFatScanner
             }
             if (list.Count == needed && !g.Valid(c)) return list;
             list.Clear();
+            guessed = true;
         }
         for (long c = e.Cluster; c < e.Cluster + needed && g.Valid((uint)c); c++) list.Add((uint)c);
         return list;
@@ -139,8 +142,10 @@ public static class ExFatScanner
             if (root[i] != 0x81) continue;
             uint first = BinaryPrimitives.ReadUInt32LittleEndian(root.AsSpan(i + 20));
             long len = (long)BinaryPrimitives.ReadUInt64LittleEndian(root.AsSpan(i + 24));
-            var data = ReadAll(vol, g, Layout(g, new Entry("", false, false, first, Math.Min(len, (g.Clusters + 7) / 8), false, null)));
-            g.Bitmap = data.Length > len ? data[..(int)len] : data;
+            long bad = vol.BadBytes;
+            var data = ReadAll(vol, g, Layout(g, new Entry("", false, false, first, Math.Min(len, (g.Clusters + 7L) / 8), false, null), out _));
+            // unlesbare Stellen kämen als „frei“ an
+            if (vol.BadBytes == bad && data.Length >= (g.Clusters + 7L) / 8) g.Bitmap = data.Length > len ? data[..(int)len] : data;
             break;
         }
         return g;

@@ -56,19 +56,21 @@ public static class ShadowScan
         {
             var snap = snaps[i];
             ctx.Report((double)i / snaps.Count, L.T($"Liest die Schattenkopie vom {snap.Created:d}", $"Reading the shadow copy from {snap.Created:d}"));
-            string top = snap.Device.TrimEnd('\\') + "\\" + subFolder;
-            var files = new FileSystemEnumerable<(string Full, long Size, DateTime Time)>(top,
-                (ref FileSystemEntry e) => (e.ToFullPath(), e.Length, e.LastWriteTimeUtc.UtcDateTime), opts)
-            {
-                ShouldIncludePredicate = (ref FileSystemEntry e) => !e.IsDirectory,
-                ShouldRecursePredicate = (ref FileSystemEntry e) => !Skip(e.FileName),
-            };
+            // Datenlaufwerke haben kein „Users“: dort alles
+            string device = snap.Device.TrimEnd('\\') + "\\", below = Directory.Exists(device + subFolder) ? subFolder : "";
+            string top = device + below;
             try
             {
+                var files = new FileSystemEnumerable<(string Full, long Size, DateTime Time)>(top,
+                    (ref FileSystemEntry e) => (e.ToFullPath(), e.Length, e.LastWriteTimeUtc.UtcDateTime), opts)
+                {
+                    ShouldIncludePredicate = (ref FileSystemEntry e) => !e.IsDirectory,
+                    ShouldRecursePredicate = (ref FileSystemEntry e) => !Skip(e.FileName),
+                };
                 foreach (var f in files)
                 {
                     ctx.Token.ThrowIfCancellationRequested();
-                    string rel = subFolder + f.Full[top.Length..];
+                    string rel = below + f.Full[top.Length..];
                     var live = new FileInfo(Path.Combine(root, rel));
                     string? note = !live.Exists ? L.T("gelöscht", "deleted")
                         : live.Length != f.Size || Math.Abs((live.LastWriteTimeUtc - f.Time).TotalSeconds) > 2 ? L.T("ältere Fassung", "older version")
@@ -98,7 +100,7 @@ public static class ShadowScan
 
     /// <summary>Programmdaten, Zwischenspeicher und Temp-Ordner: viel Masse, ändert sich ständig, nichts, was jemand zurückhaben will.</summary>
     internal static bool Skip(ReadOnlySpan<char> dir) =>
-        dir.Equals("AppData", StringComparison.OrdinalIgnoreCase)
+        dir.Equals("AppData", StringComparison.OrdinalIgnoreCase) || dir.StartsWith("$") || dir.Equals("System Volume Information", StringComparison.OrdinalIgnoreCase)
         || dir.Equals("Temp", StringComparison.OrdinalIgnoreCase) || dir.Equals("INetCache", StringComparison.OrdinalIgnoreCase)
         || dir.Contains("cache", StringComparison.OrdinalIgnoreCase);
 }

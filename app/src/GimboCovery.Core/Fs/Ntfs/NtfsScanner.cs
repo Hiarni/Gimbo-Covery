@@ -18,7 +18,9 @@ public static class NtfsScanner
         var v = NtfsVolume.Open(vol) ?? throw new InvalidDataException(L.T("Kein NTFS-Dateisystem.", "Not an NTFS file system."));
         var bitmap = v.LoadBitmap();
         var dirs = new Dictionary<long, (string Name, long Parent, ushort Seq, bool InUse)>();
-        var files = new List<Rec>();
+        var files = new List<(long Index, Rec Rec)>();
+        // zersplitterte Dateien: Name und Lauflisten verteilen sich auf weitere Datensätze
+        var more = new Dictionary<long, List<Rec>>();
         long count = v.MftSize / v.RecordSize;
         using var mft = vol.Open(v.MftRuns, v.MftSize);
         var buf = new byte[Block * v.RecordSize];
@@ -35,20 +37,49 @@ public static class NtfsScanner
                 // benutzte Dateien braucht es nicht (die meisten): Flags vor dem teuren Auswerten prüfen
                 if ((BinaryPrimitives.ReadUInt16LittleEndian(raw[0x16..]) & 3) == 1) continue;
                 var r = Parse(raw);
-                if (r is null || r.Name is null || r.BaseRef != 0) continue;
-                if (r.IsDir) dirs[index] = (r.Name, r.ParentRef, r.Seq, r.InUse);
-                else if (!r.InUse && index >= FirstUserIndex && r.HasData) files.Add(r);
+                if (r is null) continue;
+                if (r.BaseRef != 0)
+                {
+                    if (r.InUse || !r.HasData && r.Name is null) continue;
+                    if (!more.TryGetValue(r.BaseRef, out var list)) more[r.BaseRef] = list = [];
+                    list.Add(r);
+                }
+                else if (r.IsDir)
+                {
+                    if (r.Name is not null) dirs[index] = (r.Name, r.ParentRef, r.Seq, r.InUse);
+                }
+                else if (!r.InUse && index >= FirstUserIndex) files.Add((index, r));
             }
             ctx.Report(0.9 * (first + n) / count, L.T("Liest die MFT", "Reading the MFT"));
         }
 
         var paths = new Dictionary<long, string?>();
-        foreach (var r in files)
+        foreach (var (index, r) in files)
         {
             ctx.Token.ThrowIfCancellationRequested();
+            if (more.TryGetValue(index, out var parts)) Join(r, parts);
+            if (r.Name is null || !r.HasData) continue;
             ctx.Add(ToFound(vol, v, r, Folder(r.ParentRef, dirs, paths), bitmap));
         }
         ctx.Report(1, L.T("Fertig", "Done"));
+    }
+
+    private static void Join(Rec r, List<Rec> parts)
+    {
+        // beim Löschen zählt NTFS die Sequenz hoch; andere Nummer = Rest einer früheren Datei auf demselben Platz
+        var own = parts.Where(p => p.BaseSeq == r.Seq || p.BaseSeq == (ushort)(r.Seq - 1)).ToList();
+        if (r.Name is null && own.Find(p => p.Name is not null) is { } n) (r.Name, r.ParentRef) = (n.Name, n.ParentRef);
+        if (r.Resident is not null) return;
+        foreach (var p in own.Where(p => p.HasData).OrderBy(p => p.StartVcn))
+        {
+            if (p.StartVcn != r.Runs.Sum(x => x.Len)) continue; // Lücke: der Rest fehlt, Rate wertet das ab
+            if (!r.HasData)
+            {
+                if (p.StartVcn != 0) return;
+                (r.HasData, r.Size, r.Resident, r.Compressed, r.Encrypted) = (true, p.Size, p.Resident, p.Compressed, p.Encrypted);
+            }
+            r.Runs.AddRange(p.Runs);
+        }
     }
 
     /// <summary>Freie Bereiche laut $Bitmap als Byte-Bereiche; null, wenn kein NTFS oder die Bitmap nicht lesbar ist.</summary>
@@ -84,6 +115,7 @@ public static class NtfsScanner
         if (r.Modified > 0 && r.Modified < DateTime.MaxValue.ToFileTimeUtc()) modified = DateTime.FromFileTimeUtc(r.Modified).ToLocalTime();
         Func<Stream> open;
         Chance chance;
+        string note = r.Compressed ? L.T("NTFS-komprimiert", "NTFS-compressed") : r.Encrypted ? L.T("verschlüsselt (EFS)", "encrypted (EFS)") : "";
         if (r.Resident is { } data)
         {
             open = () => new MemoryStream(data, false);
@@ -95,6 +127,12 @@ public static class NtfsScanner
             long size = r.Size;
             open = () => vol.Open(ext, size);
             chance = r.Size == 0 ? Chance.Poor : Rate(r, v, bitmap);
+            // nur online verfügbar (OneDrive) oder von Windows gepackt: hier liegt nichts, gelesen kämen lauter Nullen
+            if (r.Size > 0 && r.Runs.Count > 0 && r.Runs.TrueForAll(x => x.Lcn < 0))
+            {
+                chance = Chance.Poor;
+                note = L.T("Inhalt liegt nicht auf dem Laufwerk", "content is not on the drive");
+            }
         }
         return new FoundFile
         {
@@ -104,8 +142,8 @@ public static class NtfsScanner
             Modified = modified,
             Origin = Origin.Deleted,
             // shortcut: NTFS-komprimierte Dateien werden nicht entpackt, nur roh gerettet; Entpacken (LZNT1) nachrüsten, wenn es oft vorkommt
-            Chance = r.Compressed ? Chance.Poor : chance,
-            Note = r.Compressed ? L.T("NTFS-komprimiert", "NTFS-compressed") : "",
+            Chance = r.Compressed || r.Encrypted ? Chance.Poor : chance,
+            Note = note,
             Open = open,
         };
     }
@@ -159,9 +197,9 @@ public static class NtfsScanner
 
     internal sealed class Rec
     {
-        public bool InUse, IsDir, HasData, Compressed;
-        public ushort Seq;
-        public long BaseRef, ParentRef, Modified, Size;
+        public bool InUse, IsDir, HasData, Compressed, Encrypted;
+        public ushort Seq, BaseSeq;
+        public long BaseRef, ParentRef, Modified, Size, StartVcn;
         public string? Name;
         public byte NameSpace = 255;
         public byte[]? Resident;
@@ -180,6 +218,7 @@ public static class NtfsScanner
             IsDir = (flags & 2) != 0,
             Seq = BinaryPrimitives.ReadUInt16LittleEndian(rec[0x10..]),
             BaseRef = (long)(BinaryPrimitives.ReadUInt64LittleEndian(rec[0x20..]) & 0xFFFFFFFFFFFF),
+            BaseSeq = BinaryPrimitives.ReadUInt16LittleEndian(rec[0x26..]),
         };
         int used = (int)BinaryPrimitives.ReadUInt32LittleEndian(rec[0x18..]);
         int limit = used > 0 && used <= rec.Length ? used : rec.Length;
@@ -245,13 +284,15 @@ public static class NtfsScanner
         if (type != AttrData || nameLen != 0 || a.Length < 64) return;
         long startVcn = BinaryPrimitives.ReadInt64LittleEndian(a[16..]);
         int runOfs = BinaryPrimitives.ReadUInt16LittleEndian(a[32..]);
+        if (!r.HasData) r.StartVcn = startVcn;
         r.HasData = true;
         if (startVcn == 0)
         {
             r.Size = BinaryPrimitives.ReadInt64LittleEndian(a[48..]);
-            r.Compressed = (BinaryPrimitives.ReadUInt16LittleEndian(a[12..]) & 0x00FF) != 0;
+            ushort flags = BinaryPrimitives.ReadUInt16LittleEndian(a[12..]);
+            r.Compressed = (flags & 0x00FF) != 0;
+            r.Encrypted = (flags & 0x4000) != 0;
         }
-        // shortcut: Folgesegmente aus Erweiterungsdatensätzen gelöschter Dateien fehlen (Rest wird Nullen, Chance Partial); bei Bedarf Attributliste auswerten
         if (runOfs < a.Length) r.Runs.AddRange(DecodeRuns(a[runOfs..]));
     }
 
@@ -362,10 +403,11 @@ public static class NtfsScanner
             if (r.Resident is { } res) return res;
             long size = Math.Min(r.Size, (TotalClusters + 7) / 8);
             if (size <= 0 || size > int.MaxValue) return null;
-            using var s = Dev.Open(ToExtents(r.Runs), size);
+            using var s = (ExtentStream)Dev.Open(ToExtents(r.Runs), size);
             var bits = new byte[size];
             s.ReadExactly(bits);
-            return bits;
+            // unlesbare Stellen kämen als „frei“ an
+            return s.BadBytes == 0 ? bits : null;
         }
     }
 }
