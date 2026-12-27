@@ -42,6 +42,45 @@ public class SafetyTests
         }
     }
 
+    [Fact]
+    public void Downloaded_tools_need_the_right_signature()
+    {
+        const string signer = "Microsoft Corporation";
+        var signed = typeof(object).Assembly.Location; // von Microsoft signiert
+        var dir = Path.Combine(Path.GetTempPath(), "gimbo-covery-sig-" + Guid.NewGuid().ToString("N")[..6]);
+        try
+        {
+            Directory.CreateDirectory(dir);
+            Assert.Throws<InvalidDataException>(() => Android.Adb.CheckTools(dir, signer)); // adb.exe fehlt
+            var adb = Path.Combine(dir, "adb.exe");
+            File.Copy(signed, adb);
+            Android.Adb.CheckTools(dir, signer);
+            Assert.Throws<InvalidDataException>(() => Android.Adb.CheckTools(dir)); // gültig, aber nicht von Google
+
+            var dll = Path.Combine(dir, "AdbWinApi.dll");
+            File.Copy(typeof(SafetyTests).Assembly.Location, dll); // ohne Signatur
+            Assert.Throws<InvalidDataException>(() => Android.Adb.CheckTools(dir, signer));
+            File.Delete(dll);
+
+            var bytes = File.ReadAllBytes(adb);
+            bytes[bytes.Length / 2] ^= 1;
+            File.WriteAllBytes(adb, bytes);
+            Assert.Throws<InvalidDataException>(() => Android.Adb.CheckTools(dir, signer));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    /// <summary>Echte Werkzeuge aus dem Android-SDK, wenn eines installiert ist.</summary>
+    [Fact]
+    public void Real_platform_tools_are_accepted()
+    {
+        var sdk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk", "platform-tools");
+        if (Directory.Exists(sdk)) Android.Adb.CheckTools(sdk);
+    }
+
     [Theory]
     [InlineData(21, true)] // nicht bereit
     [InlineData(433, true)] // Gerät existiert nicht

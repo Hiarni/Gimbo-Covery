@@ -54,17 +54,29 @@ public static class Adb
             }
             if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
             ZipFile.ExtractToDirectory(zip, tmp);
+            var fresh = Path.Combine(tmp, "platform-tools");
+            await Task.Run(() => CheckTools(fresh), ct);
             StopServer(); // sonst ist die alte adb.exe gesperrt
             var target = Path.Combine(Home, "platform-tools");
             if (Directory.Exists(target)) Directory.Delete(target, true);
-            Directory.Move(Path.Combine(tmp, "platform-tools"), target);
-            if (!File.Exists(BundledAdb)) throw new InvalidDataException(L.T("adb.exe fehlt im Download.", "adb.exe is missing from the download."));
+            Directory.Move(fresh, target);
             return BundledAdb;
         }
         finally
         {
             try { File.Delete(zip); } catch (IOException) { }
             try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>adb läuft mit Adminrechten: nur übernehmen, was Google signiert hat, auch wenn ein Proxy die Verbindung aufbricht.</summary>
+    internal static void CheckTools(string dir, string signer = "Google LLC")
+    {
+        if (!File.Exists(Path.Combine(dir, "adb.exe"))) throw new InvalidDataException(L.T("adb.exe fehlt im Download.", "adb.exe is missing from the download."));
+        foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+        {
+            if (Path.GetExtension(f).ToLowerInvariant() is ".exe" or ".dll" && !Signature.IsFrom(f, signer))
+                throw new InvalidDataException(L.T($"{Path.GetFileName(f)} ist nicht von Google signiert.", $"{Path.GetFileName(f)} is not signed by Google."));
         }
     }
 
