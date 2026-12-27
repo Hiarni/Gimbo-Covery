@@ -1,4 +1,3 @@
-using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GimboCovery.Core.Disk;
 using GimboCovery.Core.Model;
@@ -39,7 +38,9 @@ public sealed partial class SourceRow : ObservableObject
     };
 
     public string SizeText => Fmt.Bytes(Size);
-    public string FsText => Kind == SourceKind.Disk ? "" : Fs == FsType.Unknown ? L.T("Dateisystem unbekannt", "Unknown file system") : Partitions.Text(Fs);
+    private string FsText => Kind == SourceKind.Disk ? "" : Fs == FsType.Unknown ? L.T("Dateisystem unbekannt", "Unknown file system") : Partitions.Text(Fs);
+    public string InfoText => string.Join(" · ", new[] { FsText, Detail }.Where(s => s.Length > 0));
+    public string FullText => string.Join(" · ", new[] { InfoText, SizeText }.Where(s => s.Length > 0));
 }
 
 public sealed partial class FoundRow(FoundFile file) : ObservableObject
@@ -72,12 +73,13 @@ public sealed partial class FoundRow(FoundFile file) : ObservableObject
         _ => L.T("Unbekannt", "Unknown"),
     };
 
-    public Brush ChanceBrush => File.Chance switch
+    /// <summary>Farbe als Name einer Ressource, damit sie dem Design folgt.</summary>
+    public string ChanceTint => File.Chance switch
     {
-        Chance.Good => Tone(0x2E, 0xA0, 0x43),
-        Chance.Partial => Tone(0xD8, 0x9B, 0x1A),
-        Chance.Poor => Tone(0xD1, 0x34, 0x38),
-        _ => Tone(0x8A, 0x8A, 0x8A),
+        Chance.Good => "OkBrush",
+        Chance.Partial => "WarnBrush",
+        Chance.Poor => "ErrBrush",
+        _ => "Text3",
     };
 
     public SymbolRegular KindIcon => File.Kind switch
@@ -90,14 +92,40 @@ public sealed partial class FoundRow(FoundFile file) : ObservableObject
         _ => SymbolRegular.Document20,
     };
 
-    private static SolidColorBrush Tone(byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
-    }
-
     public bool Matches(string search) => search.Length == 0
         || Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)
         || Folder.Contains(search, StringComparison.CurrentCultureIgnoreCase);
+}
+
+/// <summary>Anzahl, Größe und gute Chancen einer Dateiart.</summary>
+public sealed partial class KindStat(string key, string name, string? tint) : ObservableObject
+{
+    private int _count, _good;
+    private long _size;
+
+    /// <summary>„All“ oder ein <see cref="FileKind"/>-Name.</summary>
+    public string Key { get; } = key;
+    public FileKind? Kind { get; } = Enum.TryParse<FileKind>(key, out var k) ? k : null;
+    public string Name { get; } = name;
+    public string? Tint { get; } = tint;
+
+    [ObservableProperty] private bool _selected;
+
+    public int Good => _good;
+    public double Share => _count == 0 ? 0 : (double)_good / _count;
+    public string CountText => Fmt.Count(_count);
+    public string SizeText => _count == 0 ? "–" : Fmt.Bytes(_size);
+    public string ShareText => _count == 0 ? L.T("Noch keine Funde", "Nothing found yet") : L.T($"{Share * 100:0} % mit guten Chancen", $"{Share * 100:0} % with good chances");
+
+    public void Reset() => (_count, _good, _size) = (0, 0, 0);
+
+    public void Add(FoundFile f)
+    {
+        _count++;
+        _size += f.Size;
+        if (f.Chance == Chance.Good) _good++;
+    }
+
+    /// <summary>Alle Werte auf einmal melden.</summary>
+    public void Publish() => OnPropertyChanged("");
 }

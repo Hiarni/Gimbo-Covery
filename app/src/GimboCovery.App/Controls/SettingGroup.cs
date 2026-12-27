@@ -11,13 +11,6 @@ namespace GimboCovery.App.Controls;
 /// </summary>
 public sealed class SettingGroup : ItemsControl
 {
-    public static readonly DependencyProperty GroupedProperty =
-        DependencyProperty.RegisterAttached("Grouped", typeof(bool), typeof(SettingGroup),
-            new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
-
-    public static bool GetGrouped(DependencyObject o) => (bool)o.GetValue(GroupedProperty);
-    public static void SetGrouped(DependencyObject o, bool value) => o.SetValue(GroupedProperty, value);
-
     /// <summary>Erste sichtbare Zeile, ohne Trennlinie darüber.</summary>
     public static readonly DependencyProperty IsFirstRowProperty =
         DependencyProperty.RegisterAttached("IsFirstRow", typeof(bool), typeof(SettingGroup), new PropertyMetadata(false));
@@ -44,7 +37,6 @@ public sealed class SettingGroup : ItemsControl
 
     public SettingGroup()
     {
-        SetValue(GroupedProperty, true);
         Loaded += (_, _) => Watch();
         Unloaded += (_, _) => Unwatch();
     }

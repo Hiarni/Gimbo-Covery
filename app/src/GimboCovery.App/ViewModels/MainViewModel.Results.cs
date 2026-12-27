@@ -28,27 +28,35 @@ public sealed partial class MainViewModel
     [ObservableProperty] private BitmapSource? _preview;
     [ObservableProperty] private string _previewText = "";
 
-    public int CountAll => Found.Count;
-    public int CountPhoto => _kinds[(int)FileKind.Photo];
-    public int CountVideo => _kinds[(int)FileKind.Video];
-    public int CountMusic => _kinds[(int)FileKind.Music];
-    public int CountDocument => _kinds[(int)FileKind.Document];
-    public int CountArchive => _kinds[(int)FileKind.Archive];
-    public int CountOther => _kinds[(int)FileKind.Other];
+    /// <summary>Alle, dann je Art; Filter der Funde und Karten der Übersicht.</summary>
+    public KindStat[] Kinds { get; } =
+    [
+        new("All", L.T("Alle", "All"), null) { Selected = true },
+        new(nameof(FileKind.Photo), L.T("Fotos", "Photos"), "PhotoBrush"),
+        new(nameof(FileKind.Video), L.T("Videos", "Videos"), "VideoBrush"),
+        new(nameof(FileKind.Music), L.T("Musik", "Music"), "MusicBrush"),
+        new(nameof(FileKind.Document), L.T("Dokumente", "Documents"), "DocumentBrush"),
+        new(nameof(FileKind.Archive), L.T("Archive", "Archives"), null),
+        new(nameof(FileKind.Other), L.T("Andere", "Other"), null),
+    ];
 
-    /// <summary>Je Änderung mitgezählt, statt für jeden Zähler die ganze Liste zu durchlaufen.</summary>
-    private readonly int[] _kinds = new int[Enum.GetValues<FileKind>().Length];
+    public KindStat[] MainKinds => Kinds[1..5];
+
+    public int GoodCount => Kinds[0].Good;
+    public string FoundText => Fmt.Count(Found.Count);
+    public string GoodText => Fmt.Count(GoodCount);
+    public double GoodShare => Kinds[0].Share;
 
     /// <summary>Bei „Alle markieren“ nicht nach jeder Zeile die Summe neu rechnen.</summary>
     private bool _bulkMark;
 
     public bool HasFound => Found.Count > 0;
-    public int MarkedCount => Found.Count(f => f.Marked);
-    public string MarkedText => MarkedCount is var n and > 0
-        ? L.T($"{n:N0} markiert · {Fmt.Bytes(Found.Where(f => f.Marked).Sum(f => f.Size))}", $"{n:N0} marked · {Fmt.Bytes(Found.Where(f => f.Marked).Sum(f => f.Size))}")
+    private int MarkedCount => Found.Count(f => f.Marked);
+    private string MarkedText => MarkedCount is var n and > 0
+        ? L.T($"{Fmt.Count(n)} markiert · {Fmt.Bytes(Found.Where(f => f.Marked).Sum(f => f.Size))}", $"{Fmt.Count(n)} marked · {Fmt.Bytes(Found.Where(f => f.Marked).Sum(f => f.Size))}")
         : L.T("Nichts markiert: Retten nimmt alle angezeigten.", "Nothing marked: recover takes all shown.");
 
-    public int ShownCount => FoundView.Cast<object>().Count();
+    public string ShownText => L.T($"{Fmt.Count(FoundView.Cast<object>().Count())} angezeigt", $"{Fmt.Count(FoundView.Cast<object>().Count())} shown") + " · " + MarkedText;
 
     private void InitResults()
     {
@@ -63,22 +71,39 @@ public sealed partial class MainViewModel
         && (!Settings.HideEmpty || r.Size > 0)
         && r.Matches(Search.Trim());
 
-    partial void OnKindFilterChanged(string value) => RefreshView();
+    partial void OnKindFilterChanged(string value)
+    {
+        foreach (var k in Kinds) k.Selected = k.Key == value;
+        RefreshView();
+    }
+
+    [RelayCommand]
+    private void ShowKind(string key)
+    {
+        KindFilter = key;
+        Page = "found";
+    }
+
     partial void OnSearchChanged(string value) => RefreshView();
     partial void OnOnlyGoodChanged(bool value) => RefreshView();
 
     private void RefreshView()
     {
         FoundView.Refresh();
-        OnPropertyChanged(nameof(ShownCount));
+        OnPropertyChanged(nameof(ShownText));
     }
 
     private void Counts()
     {
-        Array.Clear(_kinds);
-        foreach (var r in Found) _kinds[(int)r.File.Kind]++;
-        foreach (var p in new[] { nameof(CountAll), nameof(CountPhoto), nameof(CountVideo), nameof(CountMusic), nameof(CountDocument), nameof(CountArchive), nameof(CountOther), nameof(HasFound), nameof(ShownCount), nameof(MarkedText) })
-            OnPropertyChanged(p);
+        foreach (var k in Kinds) k.Reset();
+        foreach (var r in Found)
+        {
+            Kinds[0].Add(r.File);
+            Kinds[Array.FindIndex(Kinds, k => k.Kind == r.File.Kind)].Add(r.File);
+        }
+        foreach (var k in Kinds) k.Publish();
+        foreach (var p in new[] { nameof(HasFound), nameof(FoundText), nameof(GoodText), nameof(GoodShare), nameof(ShownText) }) OnPropertyChanged(p);
+        Ring();
     }
 
     private void Enqueue(FoundFile f) => _incoming.Enqueue(f);
@@ -91,7 +116,7 @@ public sealed partial class MainViewModel
         while (_incoming.TryDequeue(out var f))
         {
             var row = new FoundRow(f);
-            row.PropertyChanged += (_, e) => { if (!_bulkMark && e.PropertyName == nameof(FoundRow.Marked)) OnPropertyChanged(nameof(MarkedText)); };
+            row.PropertyChanged += (_, e) => { if (!_bulkMark && e.PropertyName == nameof(FoundRow.Marked)) OnPropertyChanged(nameof(ShownText)); };
             rows.Add(row);
         }
         // in einem Rutsch: einzeln ließe die Liste bei zehntausenden Funden stocken
@@ -106,6 +131,7 @@ public sealed partial class MainViewModel
         _resultsDev = null;
         Current = null;
         KindFilter = "All";
+        AllMarked = false;
         Search = "";
     }
 
@@ -116,7 +142,12 @@ public sealed partial class MainViewModel
         else Enqueue(f);
     }
 
-    public void MarkAll(bool on)
+    /// <summary>Kästchen im Tabellenkopf.</summary>
+    [ObservableProperty] private bool _allMarked;
+
+    partial void OnAllMarkedChanged(bool value) => MarkAll(value);
+
+    private void MarkAll(bool on)
     {
         _bulkMark = true;
         try
@@ -127,7 +158,7 @@ public sealed partial class MainViewModel
         {
             _bulkMark = false;
         }
-        OnPropertyChanged(nameof(MarkedText));
+        OnPropertyChanged(nameof(ShownText));
     }
 
     private CancellationTokenSource? _previewCts;
@@ -202,26 +233,29 @@ public sealed partial class MainViewModel
         if (ResultsDisk >= 0 && Drives.DiskOf(target) == ResultsDisk)
         {
             Show(L.T("Bitte ein anderes Laufwerk wählen: Retten auf denselben Datenträger kann die gesuchten Daten überschreiben.",
-                     "Please choose another drive: recovering to the same disk can overwrite the data you are looking for."), InfoBarSeverity.Error);
+                     "Please choose another drive: recovering to the same disk can overwrite the data you are looking for."), Tone.Error);
             return;
         }
         Settings.LastTarget = target;
         SaveSettings();
         var cts = new CancellationTokenSource();
-        var job = StartJob(L.T($"Rettet {list.Count:N0} Dateien", $"Recovering {list.Count:N0} files"), SymbolRegular.ArrowDownload24, cts.Cancel);
+        var job = StartJob(L.T($"Rettet {Fmt.Count(list.Count)} Dateien", $"Recovering {Fmt.Count(list.Count)} files"), L.T("Retten", "Recovery"), SymbolRegular.ArrowDownload24, cts.Cancel);
         try
         {
             var result = await Task.Run(() => Recoverer.Save(list, target,
-                new Progress<(int Done, int Total, string Name)>(p => job.Update((double)p.Done / Math.Max(1, p.Total), L.T($"{p.Done:N0} von {p.Total:N0}", $"{p.Done:N0} of {p.Total:N0}"), p.Name)), cts.Token));
+                new Progress<(int Done, int Total, string Name)>(p => job.Update((double)p.Done / Math.Max(1, p.Total), L.T($"{Fmt.Count(p.Done)} von {Fmt.Count(p.Total)}", $"{Fmt.Count(p.Done)} of {Fmt.Count(p.Total)}"), p.Name)), cts.Token));
             LastTargetFolder = target;
             Show(result.Failed == 0
-                    ? L.T($"{result.Saved:N0} Dateien gerettet ({Fmt.Bytes(result.Bytes)}).", $"{result.Saved:N0} files recovered ({Fmt.Bytes(result.Bytes)}).")
-                    : L.T($"{result.Saved:N0} gerettet, {result.Failed:N0} nicht: {result.Errors.FirstOrDefault()}", $"{result.Saved:N0} recovered, {result.Failed:N0} failed: {result.Errors.FirstOrDefault()}"),
-                 result.Failed == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+                    ? L.T($"{Fmt.Count(result.Saved)} Dateien gerettet ({Fmt.Bytes(result.Bytes)}).", $"{Fmt.Count(result.Saved)} files recovered ({Fmt.Bytes(result.Bytes)}).")
+                    : L.T($"{Fmt.Count(result.Saved)} gerettet, {Fmt.Count(result.Failed)} nicht: {result.Errors.FirstOrDefault()}", $"{Fmt.Count(result.Saved)} recovered, {Fmt.Count(result.Failed)} failed: {result.Errors.FirstOrDefault()}"),
+                 result.Failed == 0 ? Tone.Ok : Tone.Warn);
+            Finish(job, L.T("Gerettet", "Recovered"), L.T($"{Fmt.Count(result.Saved)} Dateien ({Fmt.Bytes(result.Bytes)}) liegen im Zielordner", $"{Fmt.Count(result.Saved)} files ({Fmt.Bytes(result.Bytes)}) are in the target folder")
+                    + (result.Failed == 0 ? "" : L.T($", {Fmt.Count(result.Failed)} gingen nicht", $", {Fmt.Count(result.Failed)} failed")),
+                result.Failed == 0 ? Tone.Ok : Tone.Warn, L.T("Ordner öffnen", "Open folder"), OpenTarget, opensWindow: false);
         }
         catch (OperationCanceledException)
         {
-            Show(L.T("Retten abgebrochen. Was schon fertig war, bleibt im Zielordner.", "Recovery cancelled. Finished files stay in the target folder."), InfoBarSeverity.Warning);
+            Show(L.T("Retten abgebrochen. Was schon fertig war, bleibt im Zielordner.", "Recovery cancelled. Finished files stay in the target folder."), Tone.Warn);
         }
         finally
         {

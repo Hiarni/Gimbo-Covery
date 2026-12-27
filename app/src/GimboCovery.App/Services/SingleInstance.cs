@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace GimboCovery.App.Services;
 
 /// <summary>Ein zweiter Start holt das laufende Fenster nach vorn und beendet sich.</summary>
@@ -37,8 +39,12 @@ public sealed class SingleInstance : IDisposable
 
     public void SignalFirst()
     {
+        // Windows lässt nur den Prozess nach vorn, der gerade gestartet wurde; der gibt das Recht hier weiter
+        AllowSetForegroundWindow(-1);
         try { _show?.Set(); } catch { }
     }
+
+    [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
 
     public void OnShow(Action show)
     {

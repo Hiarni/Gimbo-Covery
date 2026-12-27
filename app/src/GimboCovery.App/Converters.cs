@@ -31,13 +31,12 @@ public sealed class EqualsConverter : IValueConverter
         string.Equals(value?.ToString(), parameter?.ToString(), StringComparison.Ordinal);
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is true && parameter is string s ? (targetType.IsEnum ? Enum.Parse(targetType, s) : s) : Binding.DoNothing;
+        value is true && parameter is string s ? (targetType.IsEnum ? Enum.Parse(targetType, s) : System.Convert.ChangeType(s, targetType, CultureInfo.InvariantCulture)) : Binding.DoNothing;
 }
 
-public sealed class TextVisConverter : IValueConverter
+public sealed class UpperConverter : IValueConverter
 {
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        string.IsNullOrEmpty(value as string) ? Visibility.Collapsed : Visibility.Visible;
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => (value as string)?.ToUpper(culture) ?? "";
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }

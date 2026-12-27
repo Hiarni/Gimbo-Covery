@@ -1,13 +1,12 @@
 using System.Windows.Controls;
 
-namespace GimboCovery.App.Pages;
+namespace GimboCovery.App.Views;
 
-public partial class PhonePage : Page
+public partial class PhoneView : UserControl
 {
-    public PhonePage()
+    public PhoneView()
     {
         InitializeComponent();
-        DataContext = App.Vm;
         Loaded += async (_, _) => await App.Vm.RefreshPhones();
     }
 }

@@ -1,0 +1,44 @@
+<Window
+    x:Class="GimboCovery.App.Views.Toast"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:GimboCovery.App.Controls"
+    xmlns:l="clr-namespace:GimboCovery.App"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Gimbo Covery"
+    Width="420"
+    AllowsTransparency="True"
+    Background="Transparent"
+    FontFamily="{StaticResource UiFont}"
+    ResizeMode="NoResize"
+    ShowActivated="False"
+    ShowInTaskbar="False"
+    SizeToContent="Height"
+    Topmost="True"
+    UseLayoutRounding="True"
+    WindowStartupLocation="Manual"
+    WindowStyle="None">
+    <!-- Rand für den Schatten -->
+    <Grid Margin="16">
+        <Border Background="{DynamicResource Bg1}" CornerRadius="12" Effect="{DynamicResource ShadowMenu}" />
+        <Border Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource Stroke2}" BorderThickness="1" CornerRadius="12">
+            <StackPanel>
+                <Border Padding="14,13,10,13" CornerRadius="11,11,0,0" x:Name="Head">
+                    <DockPanel>
+                        <Border Width="38" Height="38" Margin="0,0,12,0" Background="{DynamicResource Bg1}" CornerRadius="10">
+                            <ui:SymbolIcon x:Name="Ico" FontSize="20" />
+                        </Border>
+                        <Button x:Name="CloseBtn" Width="26" Height="26" Padding="0" VerticalAlignment="Top" AutomationProperties.Name="{l:T 'Schließen', 'Close'}" Background="Transparent" BorderBrush="Transparent" Click="OnClose" DockPanel.Dock="Right" Style="{StaticResource Ghost}">
+                            <ui:SymbolIcon FontSize="12" Style="{StaticResource BtnIconOnly}" Symbol="Dismiss24" />
+                        </Button>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="TitleText" FontSize="14" FontWeight="SemiBold" Style="{StaticResource Body}" TextTrimming="None" TextWrapping="Wrap" />
+                            <TextBlock x:Name="BodyText" Style="{StaticResource Wrapped}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Button x:Name="ActionBtn" Height="30" Margin="14,10,14,12" HorizontalAlignment="Right" Click="OnAction" Style="{StaticResource Ghost}" Visibility="Collapsed" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

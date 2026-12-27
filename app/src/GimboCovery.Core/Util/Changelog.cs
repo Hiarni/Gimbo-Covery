@@ -2,22 +2,30 @@ using System.Text.RegularExpressions;
 
 namespace GimboCovery.Core.Util;
 
+public sealed record ChangelogFix(string Area, string Text);
+
+public sealed record ChangelogEntry(string Version, string[] Points, ChangelogFix[] Fixes)
+{
+    public string Teaser => Points.Length > 0 ? Points[0] : FixesTitle;
+    public bool HasFixes => Fixes.Length > 0;
+    public string FixesTitle => Fixes.Length == 1 ? L.T("1 Fehlerbehebung", "1 fix") : L.T($"{Fixes.Length} Fehlerbehebungen", $"{Fixes.Length} fixes");
+}
+
 /// <summary>Eingebauter Changelog, damit jede Version offline lesbar bleibt (auf GitHub bleibt nur das neueste Release).</summary>
 public static partial class Changelog
 {
-    public sealed record Entry(string Version, string[] Points, string[] Fixes);
-
-    public static IReadOnlyList<Entry> Load(bool german)
+    public static IReadOnlyList<ChangelogEntry> Load(bool german)
     {
         using var stream = typeof(Changelog).Assembly.GetManifestResourceStream(german ? "Changelog.de.md" : "Changelog.en.md");
         return stream is null ? [] : Parse(new StreamReader(stream).ReadToEnd());
     }
 
-    public static IReadOnlyList<Entry> Parse(string markdown)
+    public static IReadOnlyList<ChangelogEntry> Parse(string markdown)
     {
-        var entries = new List<Entry>();
+        var entries = new List<ChangelogEntry>();
         string? version = null;
-        List<string> points = [], fixes = [];
+        List<string> points = [];
+        List<ChangelogFix> fixes = [];
         foreach (var raw in markdown.Split('\n'))
         {
             var line = raw.Trim();
@@ -29,14 +37,14 @@ public static partial class Changelog
             else if (version is null) continue;
             else if (line.StartsWith("- ", StringComparison.Ordinal)) points.Add(Clean(line[2..]));
             // Zeilen der Fehlerbehebungen: „| <Abzeichen> | Text |“; Kopf- und Trennzeile haben kein Abzeichen
-            else if (FixRow().Match(line) is { Success: true } row) fixes.Add(Clean(row.Groups["text"].Value));
+            else if (FixRow().Match(line) is { Success: true } row) fixes.Add(new ChangelogFix(row.Groups["area"].Value, Clean(row.Groups["text"].Value)));
         }
         Flush();
         return entries;
 
         void Flush()
         {
-            if (version is not null) entries.Add(new Entry(version, [.. points], [.. fixes]));
+            if (version is not null) entries.Add(new ChangelogEntry(version, [.. points], [.. fixes]));
             points = [];
             fixes = [];
         }
@@ -67,7 +75,7 @@ public static partial class Changelog
     public static string Clean(string line) =>
         Link().Replace(line, "$1").Replace("**", "").Replace("__", "").Replace("`", "").Trim().TrimEnd(':').TrimEnd();
 
-    [GeneratedRegex(@"^\|\s*<picture>.*?</picture>\s*\|(?<text>.*)\|\s*$")]
+    [GeneratedRegex(@"^\|\s*<picture>.*?alt=""(?<area>[^""]*)"".*?</picture>\s*\|(?<text>.*)\|\s*$")]
     private static partial Regex FixRow();
 
     [GeneratedRegex(@"\[([^\]]+)\]\([^)]*\)")]

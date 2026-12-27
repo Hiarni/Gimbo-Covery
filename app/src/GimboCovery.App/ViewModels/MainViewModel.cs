@@ -11,6 +11,17 @@ using Wpf.Ui.Controls;
 
 namespace GimboCovery.App.ViewModels;
 
+public enum Tone
+{
+    Info,
+    Ok,
+    Warn,
+    Error,
+}
+
+/// <summary>Benachrichtigung unten rechts; App zeigt sie nur, wenn das Fenster nicht im Vordergrund ist.</summary>
+public sealed record Note(string Title, string Text, Tone Tone, SymbolRegular Icon, string? ActionText = null, Action? Action = null, bool OpensWindow = true);
+
 /// <summary>Ein Ansichtsmodell für alle Seiten.</summary>
 public sealed partial class MainViewModel : ObservableObject
 {
@@ -24,24 +35,38 @@ public sealed partial class MainViewModel : ObservableObject
 
     public double TaskbarValue => Jobs.FirstOrDefault()?.Value ?? 0;
 
-    public Job StartJob(string title, SymbolRegular icon, Action? cancel = null) => Job.Start(Jobs, title, icon, cancel);
+    /// <summary>Es läuft immer nur einer, siehe <see cref="Waiting"/>.</summary>
+    public Job? CurrentJob => Jobs.FirstOrDefault();
+
+    public Job StartJob(string title, string brief, SymbolRegular icon, Action? cancel = null) => Job.Start(Jobs, title, brief, icon, cancel);
 
     /// <summary>Nur ein Vorgang zur Zeit, alle lesen dieselben Laufwerke; läuft schon etwas: Hinweis und true.</summary>
     public bool Waiting()
     {
         if (Jobs.FirstOrDefault() is not { } j) return false;
-        Show(L.T($"Bitte warten, bis „{j.Title}“ fertig ist.", $"Please wait until “{j.Title}” is done."), InfoBarSeverity.Warning);
+        Show(L.T($"Bitte warten, bis „{j.Title}“ fertig ist.", $"Please wait until “{j.Title}” is done."), Tone.Warn);
         return true;
     }
 
+    /// <summary>Leer: kein Hinweis.</summary>
     [ObservableProperty] private string _notice = "";
-    [ObservableProperty] private InfoBarSeverity _noticeSeverity = InfoBarSeverity.Informational;
-    [ObservableProperty] private bool _noticeOpen;
+    /// <summary>Farbe des Punkts als Name einer Ressource.</summary>
+    [ObservableProperty] private string _noticeTint = "AccentGrad";
 
     private readonly DispatcherTimer _noticeTimer = new();
 
-    /// <summary>Seitenwechsel aus dem Ansichtsmodell.</summary>
-    public event Action<Type>? Navigate;
+    /// <summary>home, drives, phone, found, image oder settings.</summary>
+    [ObservableProperty] private string _page = "home";
+
+    [RelayCommand]
+    private void Navigate(string page) => Page = page;
+
+    /// <summary>Etwas ist fertig oder gescheitert (nicht: vom Benutzer abgebrochen); <c>true</c>, wenn es lange gedauert hat.</summary>
+    public event Action<Note, bool>? Finished;
+    public event Action<Note>? UpdateFound;
+
+    private void Finish(Job job, string title, string text, Tone tone, string? actionText = null, Action? action = null, bool opensWindow = true) =>
+        Finished?.Invoke(new Note(title, text, tone, tone == Tone.Error ? SymbolRegular.Warning24 : job.Icon, actionText, action, opensWindow), job.Duration >= TimeSpan.FromSeconds(30));
 
     public MainViewModel(SettingsStore store, AppSettings settings)
     {
@@ -50,41 +75,54 @@ public sealed partial class MainViewModel : ObservableObject
         Jobs.CollectionChanged += (_, e) =>
         {
             foreach (Job j in e.NewItems ?? Array.Empty<Job>())
-                j.PropertyChanged += (_, p) => { if (p.PropertyName == nameof(Job.Value)) OnPropertyChanged(nameof(TaskbarValue)); };
+                j.PropertyChanged += (_, p) =>
+                {
+                    if (p.PropertyName == nameof(Job.Value)) OnPropertyChanged(nameof(TaskbarValue));
+                    if (p.PropertyName is nameof(Job.Value) or nameof(Job.Count)) Ring();
+                };
             OnPropertyChanged(nameof(TaskbarState));
             OnPropertyChanged(nameof(TaskbarValue));
             OnPropertyChanged(nameof(Busy));
+            OnPropertyChanged(nameof(CurrentJob));
+            Ring();
+        };
+        Sources.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HomeDrives));
+            OnPropertyChanged(nameof(DriveCount));
         };
         _noticeTimer.Tick += (_, _) =>
         {
             _noticeTimer.Stop();
-            NoticeOpen = false;
+            Notice = "";
         };
         InitResults();
     }
 
     public bool Busy => Jobs.Count > 0;
 
-    public void Show(string text, InfoBarSeverity severity = InfoBarSeverity.Informational, bool sticky = false)
+    public void Show(string text, Tone tone = Tone.Info, bool sticky = false)
     {
         Notice = text;
-        NoticeSeverity = severity;
-        NoticeOpen = true;
+        NoticeTint = tone switch { Tone.Ok => "OkBrush", Tone.Warn => "WarnBrush", Tone.Error => "ErrBrush", _ => "AccentGrad" };
         _noticeTimer.Stop();
         if (sticky) return;
-        _noticeTimer.Interval = TimeSpan.FromSeconds(severity == InfoBarSeverity.Error ? 20 : 10);
+        _noticeTimer.Interval = TimeSpan.FromSeconds(tone == Tone.Error ? 20 : 10);
         _noticeTimer.Start();
     }
 
+    [RelayCommand]
+    private void CloseNotice() => Notice = "";
+
     public void SaveSettings()
     {
-        if (!Store.TrySave(Settings)) Show(L.T("Einstellungen nicht gespeichert: ", "Settings not saved: ") + Store.LastSaveError, InfoBarSeverity.Error);
+        if (!Store.TrySave(Settings)) Show(L.T("Einstellungen nicht gespeichert: ", "Settings not saved: ") + Store.LastSaveError, Tone.Error);
     }
 
     public ObservableCollection<SourceRow> Sources { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSource), nameof(SourceHint), nameof(CanQuick))]
+    [NotifyPropertyChangedFor(nameof(HasSource), nameof(SourceHint), nameof(CanQuick), nameof(CanImage), nameof(ImageNeeds))]
     private SourceRow? _source;
 
     public bool HasSource => Source is not null;
@@ -92,9 +130,13 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Schnellsuche braucht ein Dateisystem.</summary>
     public bool CanQuick => Source is { Kind: not SourceKind.Disk };
 
+    /// <summary>Von einem Abbild noch ein Abbild anzulegen bringt nichts.</summary>
+    public bool CanImage => Source is { Kind: not SourceKind.Image };
+    public string ImageNeeds => CanImage ? Source!.SizeText : "–";
+
     public string SourceHint => Source switch
     {
-        null => L.T("Ein Laufwerk wählen.", "Choose a drive."),
+        null => L.T("Links ein Laufwerk wählen.", "Choose a drive on the left."),
         { TrimWarning: true } => L.T("SSD mit TRIM: Windows leert gelöschte Bereiche meist sofort. Papierkorb und Schattenkopien helfen trotzdem, die Suche nach gelöschten Dateien findet oft nur noch Namen.",
                                      "SSD with TRIM: Windows usually wipes deleted areas right away. The recycle bin and shadow copies still help; the search for deleted files often finds only names."),
         { Kind: SourceKind.Disk } => L.T("Ganzer Datenträger: nur die Tiefensuche, sie durchsucht jeden Sektor, auch verlorene und formatierte Partitionen.",
@@ -144,7 +186,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         Source = Sources.FirstOrDefault(s => s.Title == keep);
         if (!IsAdmin) Show(L.T("Ohne Administratorrechte lassen sich Laufwerke nicht direkt lesen. Gimbo Covery bitte als Administrator starten.",
-                               "Without administrator rights, drives cannot be read directly. Please start Gimbo Covery as administrator."), InfoBarSeverity.Warning, sticky: true);
+                               "Without administrator rights, drives cannot be read directly. Please start Gimbo Covery as administrator."), Tone.Warn, sticky: true);
     }
 
     [RelayCommand]
@@ -191,7 +233,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Show(ex.Message, InfoBarSeverity.Error);
+            Show(ex.Message, Tone.Error);
         }
     }
 
@@ -214,9 +256,9 @@ public sealed partial class MainViewModel : ObservableObject
         ClearResults();
         ResultsTitle = (deep ? L.T("Tiefensuche", "Deep scan") : L.T("Schnellsuche", "Quick scan")) + " · " + src.Title;
         ResultsDisk = src.DiskNumber;
-        Navigate?.Invoke(typeof(Pages.ResultsPage));
+        Page = "found";
         _scanCts = new CancellationTokenSource();
-        var job = StartJob(ResultsTitle, deep ? SymbolRegular.ScanText24 : SymbolRegular.Search24, () => _scanCts.Cancel());
+        var job = StartJob(ResultsTitle, deep ? L.T("Tiefensuche", "Deep scan") : L.T("Schnellsuche", "Quick scan"), deep ? SymbolRegular.ScanText24 : SymbolRegular.Search24, () => _scanCts.Cancel());
         string stage = "";
         double fraction = 0;
         var ctx = new ScanContext(Enqueue, _scanCts.Token, (f, s) =>
@@ -229,7 +271,7 @@ public sealed partial class MainViewModel : ObservableObject
         tick.Tick += (_, _) =>
         {
             Flush();
-            job.Update(fraction, L.T($"{ctx.Count:N0} Funde", $"{ctx.Count:N0} found"), stage);
+            job.Update(fraction, L.T($"{Fmt.Count(ctx.Count)} Funde", $"{Fmt.Count(ctx.Count)} found"), stage);
         };
         tick.Start();
         try
@@ -244,18 +286,20 @@ public sealed partial class MainViewModel : ObservableObject
             });
             Flush();
             Show(ctx.Count == 0 ? L.T("Nichts gefunden.", "Nothing found.") + (deep ? "" : L.T(" Die Tiefensuche findet oft noch mehr.", " The deep scan often finds more."))
-                                : L.T($"{ctx.Count:N0} Dateien gefunden.", $"{ctx.Count:N0} files found.") + BadText(),
-                 ctx.Count == 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
+                                : L.T($"{Fmt.Count(ctx.Count)} Dateien gefunden.", $"{Fmt.Count(ctx.Count)} files found.") + BadText(),
+                 ctx.Count == 0 ? Tone.Warn : Tone.Ok);
+            FinishScan(job);
         }
         catch (OperationCanceledException)
         {
             Flush();
-            Show(L.T($"Abgebrochen. {ctx.Count:N0} Funde bis hierher.", $"Cancelled. {ctx.Count:N0} found so far."), InfoBarSeverity.Warning);
+            Show(L.T($"Abgebrochen. {Fmt.Count(ctx.Count)} Funde bis hierher.", $"Cancelled. {Fmt.Count(ctx.Count)} found so far."), Tone.Warn);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             Flush();
-            Show((ex is UnauthorizedAccessException ? L.T("Kein Zugriff (Administratorrechte?): ", "No access (administrator rights?): ") : "") + ex.Message, InfoBarSeverity.Error);
+            Finish(job, L.T("Suche gescheitert", "Scan failed"), ex.Message, Tone.Error);
+            Show((ex is UnauthorizedAccessException ? L.T("Kein Zugriff (Administratorrechte?): ", "No access (administrator rights?): ") : "") + ex.Message, Tone.Error);
         }
         finally
         {
@@ -265,6 +309,10 @@ public sealed partial class MainViewModel : ObservableObject
             _scanCts = null;
         }
     }
+
+    private void FinishScan(Job job) => Finish(job, L.T("Suche fertig", "Scan finished"),
+        Found.Count == 0 ? L.T("Nichts gefunden", "Nothing found") : L.T($"{Fmt.Count(Found.Count)} Dateien gefunden, {Fmt.Count(GoodCount)} mit guten Chancen", $"{Fmt.Count(Found.Count)} files found, {Fmt.Count(GoodCount)} with good chances"),
+        Found.Count == 0 ? Tone.Warn : Tone.Ok, L.T("Funde ansehen", "View found files"), () => Page = "found");
 
     private long _badBytes;
 

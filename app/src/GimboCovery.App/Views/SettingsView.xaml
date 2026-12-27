@@ -1,0 +1,158 @@
+<UserControl
+    x:Class="GimboCovery.App.Views.SettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:b="clr-namespace:GimboCovery.App.Behaviors"
+    xmlns:c="clr-namespace:GimboCovery.App.Controls"
+    xmlns:l="clr-namespace:GimboCovery.App"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="40,12,40,48">
+            <TextBlock Style="{StaticResource Caps}" Text="GIMBO COVERY" />
+            <TextBlock Style="{StaticResource H1}" Text="{l:T 'Einstellungen', 'Settings'}" />
+            <Grid Margin="0,18,0,0">
+                <Border Height="1" VerticalAlignment="Bottom" Background="{DynamicResource Stroke}" />
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="TabGeneral" Content="{l:T 'Allgemein', 'General'}" IsChecked="{Binding SettingsTab, Converter={StaticResource Eq}, ConverterParameter=0}" Style="{StaticResource PageTab}" />
+                    <RadioButton x:Name="TabSearch" Content="{l:T 'Suche', 'Search'}" IsChecked="{Binding SettingsTab, Converter={StaticResource Eq}, ConverterParameter=1}" Style="{StaticResource PageTab}" />
+                    <RadioButton x:Name="TabUpdate" Content="Update" IsChecked="{Binding SettingsTab, Converter={StaticResource Eq}, ConverterParameter=2}" Style="{StaticResource PageTab}" />
+                    <RadioButton x:Name="TabAbout" Content="{l:T 'Über', 'About'}" IsChecked="{Binding SettingsTab, Converter={StaticResource Eq}, ConverterParameter=3}" Style="{StaticResource PageTab}" />
+                </StackPanel>
+            </Grid>
+            <StackPanel Visibility="{Binding IsChecked, ElementName=TabGeneral, Converter={StaticResource Vis}}">
+                <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Aussehen', 'Appearance'}" />
+                <c:SettingGroup>
+                    <c:SettingCard Header="{l:T 'Design', 'Theme'}" Icon="DarkTheme24">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Content="{l:T 'Wie Windows', 'Like Windows'}" GroupName="design" IsChecked="{Binding Design, Converter={StaticResource Eq}, ConverterParameter=System}" Style="{StaticResource Segment}" />
+                            <RadioButton Content="{l:T 'Hell', 'Light'}" GroupName="design" IsChecked="{Binding Design, Converter={StaticResource Eq}, ConverterParameter=Light}" Style="{StaticResource Segment}" />
+                            <RadioButton Content="{l:T 'Dunkel', 'Dark'}" GroupName="design" IsChecked="{Binding Design, Converter={StaticResource Eq}, ConverterParameter=Dark}" Style="{StaticResource Segment}" />
+                        </StackPanel>
+                    </c:SettingCard>
+                    <c:SettingCard Header="{l:T 'Seitenleiste', 'Sidebar'}" Description="{l:T 'Geht auch mit dem kleinen Knopf unten in der Leiste', 'Also with the small button at the bottom of the bar'}" Icon="PanelLeft24">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Content="{l:T 'Nur Symbole', 'Icons only'}" GroupName="sidebar" IsChecked="{Binding SidebarLabels, Converter={StaticResource Eq}, ConverterParameter=False}" Style="{StaticResource Segment}" />
+                            <RadioButton Content="{l:T 'Mit Beschriftung', 'With labels'}" GroupName="sidebar" IsChecked="{Binding SidebarLabels, Converter={StaticResource Eq}, ConverterParameter=True}" Style="{StaticResource Segment}" />
+                        </StackPanel>
+                    </c:SettingCard>
+                </c:SettingGroup>
+                <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Fenster und Infobereich', 'Window and notification area'}" />
+                <c:SettingGroup>
+                    <c:SettingCard Header="{l:T 'Symbol im Infobereich zeigen', 'Show icon in the notification area'}" Description="{l:T 'Klick: Stand der Suche · Rechtsklick: Menü · Doppelklick: Fenster', 'Click: status of the scan · Right-click: menu · Double-click: window'}" Icon="AppGeneric24">
+                        <ui:ToggleSwitch IsChecked="{Binding ShowTrayIcon}" />
+                    </c:SettingCard>
+                    <c:SettingCard Header="{l:T 'Schließen legt in den Infobereich', 'Closing moves to the notification area'}" Description="{l:T 'Eine laufende Suche geht dort weiter; ganz beenden über „Beenden“ links unten', 'A running scan continues there; exit completely with “Exit” at the bottom left'}" IsEnabled="{Binding ShowTrayIcon}" Sub="True">
+                        <ui:ToggleSwitch IsChecked="{Binding CloseToTray}" />
+                    </c:SettingCard>
+                    <c:SettingCard Header="{l:T 'Fenstergröße', 'Window size'}" Description="{l:T 'Größe und Lage werden gemerkt; hier zurück auf die Vorgabe', 'Size and position are remembered; back to the default here'}" Icon="Maximize24">
+                        <Button Command="{Binding ResetWindowCommand}" Content="{l:T 'Zurücksetzen', 'Reset'}" Style="{StaticResource Ghost}" ToolTip="{l:T 'Ursprüngliche Größe, mittig auf dem Bildschirm', 'Original size, centred on the screen'}" />
+                    </c:SettingCard>
+                </c:SettingGroup>
+                <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Benachrichtigungen', 'Notifications'}" />
+                <c:SettingGroup>
+                    <c:SettingCard Header="{l:T 'Bescheid geben, wenn etwas fertig ist', 'Notify when something is done'}" Description="{l:T 'Suche, Retten und Abbild, nur wenn das Fenster nicht im Vordergrund ist', 'Scan, recovery and image, only when the window is not in front'}" Icon="Alert24">
+                        <ui:ToggleSwitch IsChecked="{Binding NotifyDone}" />
+                    </c:SettingCard>
+                    <c:SettingCard Header="{l:T 'Auch bei neuer Version', 'Also for a new version'}" IsEnabled="{Binding NotifyDone}" Sub="True">
+                        <ui:ToggleSwitch IsChecked="{Binding NotifyUpdate}" />
+                    </c:SettingCard>
+                    <c:SettingCard Header="{l:T 'Ton, wenn etwas Langes fertig ist', 'Sound when something long is done'}" Description="{l:T 'Ab einer halben Minute Dauer', 'From half a minute on'}" Icon="Speaker224">
+                        <ui:ToggleSwitch IsChecked="{Binding PlaySound}" />
+                    </c:SettingCard>
+                </c:SettingGroup>
+                <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Sprache und Daten', 'Language and data'}" />
+                <c:SettingGroup>
+                    <c:SettingCard Header="{l:T 'Sprache', 'Language'}" Description="{l:T 'Wechselt beim nächsten Start', 'Changes on the next start'}" Icon="LocalLanguage24">
+                        <ComboBox MinWidth="170" DisplayMemberPath="Label" ItemsSource="{Binding LanguageChoices}" SelectedValue="{Binding LanguageValue}" SelectedValuePath="Value" />
+                    </c:SettingCard>
+                    <c:SettingCard Header="{l:T 'Einstellungen sichern', 'Back up settings'}" Description="{l:T 'Alles in einer Datei, etwa für einen neuen PC', 'Everything in one file, e.g. for a new PC'}" Icon="Save24">
+                        <WrapPanel>
+                            <Button Margin="0,0,8,0" Command="{Binding BackupSettingsCommand}" Content="{l:T 'Sichern …', 'Back up …'}" Style="{StaticResource Ghost}" ToolTip="{l:T 'Alle Einstellungen in eine Datei schreiben', 'Write all settings to a file'}" />
+                            <Button Command="{Binding RestoreSettingsCommand}" Content="{l:T 'Wiederherstellen …', 'Restore …'}" Style="{StaticResource Ghost}" ToolTip="{l:T 'Aus einer Datei übernehmen; startet neu, der alte Stand bleibt erhalten', 'Take over from a file; restarts, the previous state is kept'}" />
+                        </WrapPanel>
+                    </c:SettingCard>
+                </c:SettingGroup>
+            </StackPanel>
+            <StackPanel Visibility="{Binding IsChecked, ElementName=TabSearch, Converter={StaticResource Vis}}">
+                <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Funde', 'Found files'}" />
+                <c:SettingGroup>
+                    <c:SettingCard Header="{l:T 'Leere Funde ausblenden', 'Hide empty files'}" Description="{l:T 'Dateien mit 0 Byte lassen sich nicht retten', 'Files with 0 bytes cannot be recovered'}" Icon="EyeOff24">
+                        <ui:ToggleSwitch IsChecked="{Binding HideEmpty}" />
+                    </c:SettingCard>
+                </c:SettingGroup>
+                <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Handy', 'Phone'}" />
+                <c:SettingGroup>
+                    <c:SettingCard Header="{l:T 'Android-Werkzeuge (adb)', 'Android tools (adb)'}" Description="{Binding AdbText}" Icon="Phone24">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" Visibility="{Binding HasAdb, Converter={StaticResource Vis}}">
+                                <Ellipse Width="8" Height="8" Margin="0,0,7,0" Fill="{DynamicResource OkBrush}" />
+                                <TextBlock Style="{StaticResource Muted}" Text="{l:T 'Geladen', 'Downloaded'}" />
+                            </StackPanel>
+                            <Button Command="{Binding DownloadAdbCommand}" Content="{l:T 'Laden', 'Download'}" Style="{StaticResource Ghost}" ToolTip="{l:T 'adb von dl.google.com laden', 'Download adb from dl.google.com'}" Visibility="{Binding NoAdb, Converter={StaticResource Vis}}" />
+                        </Grid>
+                    </c:SettingCard>
+                </c:SettingGroup>
+            </StackPanel>
+            <StackPanel Visibility="{Binding IsChecked, ElementName=TabUpdate, Converter={StaticResource Vis}}">
+                <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Neue Versionen', 'New versions'}" />
+                <c:SettingGroup>
+                    <c:SettingCard Header="Updates" Description="{l:T 'Fragt nur GitHub, beim Start und alle 6 Stunden. Automatisch: wird geladen, geprüft und eingespielt, sobald nichts läuft; das Programm startet dabei kurz neu.', 'Only asks GitHub, at startup and every 6 hours. Automatic: downloaded, verified and installed as soon as nothing is running; the program restarts briefly.'}" Icon="ArrowSync24" Wide="True">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Content="{l:T 'Automatisch installieren', 'Install automatically'}" GroupName="updates" IsChecked="{Binding Updates, Converter={StaticResource Eq}, ConverterParameter=Automatic}" Style="{StaticResource Segment}" />
+                            <RadioButton Content="{l:T 'Nur Bescheid geben', 'Notify only'}" GroupName="updates" IsChecked="{Binding Updates, Converter={StaticResource Eq}, ConverterParameter=Notify}" Style="{StaticResource Segment}" />
+                            <RadioButton Content="{l:T 'Nur von Hand', 'Only on request'}" GroupName="updates" IsChecked="{Binding Updates, Converter={StaticResource Eq}, ConverterParameter=Manual}" Style="{StaticResource Segment}" />
+                        </StackPanel>
+                    </c:SettingCard>
+                    <c:SettingCard Header="{Binding InstalledText}" Description="{Binding UpdateText}" Icon="Info24">
+                        <WrapPanel>
+                            <Button Height="34" Margin="0,0,8,0" Padding="16,0" Command="{Binding InstallUpdateCommand}" Content="{l:T 'Jetzt aktualisieren', 'Update now'}" FontSize="13" Style="{StaticResource GoButton}" ToolTip="{l:T 'Laden, prüfen, einspielen und neu starten', 'Download, verify, install and restart'}" Visibility="{Binding UpdateReady, Converter={StaticResource Vis}}" />
+                            <Button Command="{Binding CheckUpdateCommand}" Content="{l:T 'Jetzt suchen', 'Check now'}" Style="{StaticResource Ghost}" ToolTip="{l:T 'GitHub nach der neuesten Version fragen', 'Ask GitHub for the latest version'}" />
+                        </WrapPanel>
+                    </c:SettingCard>
+                </c:SettingGroup>
+                <Border Margin="0,12,0,0" BorderBrush="{DynamicResource NewsLine}" Style="{StaticResource Inset}" Visibility="{Binding HasUpdateNews, Converter={StaticResource Vis}}">
+                    <StackPanel>
+                        <TextBlock Margin="0,0,0,4" FontWeight="SemiBold" Foreground="{DynamicResource NewsBrush}" Style="{StaticResource Body}" Text="{Binding UpdateNewsTitle}" />
+                        <ItemsControl Focusable="False" ItemTemplate="{StaticResource CheckPoint}" ItemsSource="{Binding UpdateNews}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Style="{StaticResource GroupTitle}" Text="Changelog" />
+                <ItemsControl Focusable="False" ItemsSource="{Binding ChangelogNow}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Expander Header="{Binding DataContext.ChangelogNowTitle, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ChangelogBody}" Focusable="False" />
+                            </Expander>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Expander Margin="0,8,0,0" Header="{Binding ChangelogEarlierTitle}">
+                    <ItemsControl Focusable="False" ItemTemplate="{StaticResource ChangelogVersion}" ItemsSource="{Binding ChangelogEarlier}" />
+                </Expander>
+            </StackPanel>
+            <StackPanel Visibility="{Binding IsChecked, ElementName=TabAbout, Converter={StaticResource Vis}}">
+                <Border Margin="0,22,0,0" Style="{StaticResource Card}">
+                    <DockPanel>
+                        <Image Width="72" Height="72" Margin="0,0,20,0" RenderOptions.BitmapScalingMode="HighQuality" Source="/Assets/icon-256.png" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontSize="28" Style="{StaticResource H1}" Text="Gimbo Covery" />
+                            <TextBlock Style="{StaticResource Muted}"><Run Text="Version " /><Run Text="{Binding VersionText, Mode=OneWay}" /><Run Text=" · © 2026 Hiarni" /></TextBlock>
+                            <TextBlock Margin="0,8,0,0" Style="{StaticResource Wrapped}" Text="{l:T 'Holt gelöschte Dateien zurück: von Festplatten, SSDs, USB-Sticks, Speicherkarten und Android-Handys.', 'Brings deleted files back: from hard disks, SSDs, USB sticks, memory cards and Android phones.'}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <WrapPanel Margin="0,14,0,0">
+                    <Button Margin="0,0,8,0" Command="{Binding OpenProjectCommand}" Style="{StaticResource Ghost}" ToolTip="github.com/Hiarni/Gimbo-Covery">
+                        <c:IconText Icon="Open24" Text="GitHub" />
+                    </Button>
+                    <Button Click="Licenses_Click" Style="{StaticResource Ghost}" ToolTip="{l:T 'Lizenz von Gimbo Covery und den verwendeten Bibliotheken', 'License of Gimbo Covery and the libraries it uses'}">
+                        <c:IconText Icon="DocumentText24" Text="{l:T 'Lizenzen', 'Licenses'}" />
+                    </Button>
+                </WrapPanel>
+                <Border x:Name="LicenseBox" Margin="0,14,0,0" Style="{StaticResource Inset}" Visibility="Collapsed">
+                    <TextBlock x:Name="LicenseText" FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource Text2}" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

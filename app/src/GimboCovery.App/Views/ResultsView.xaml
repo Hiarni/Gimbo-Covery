@@ -1,0 +1,194 @@
+<UserControl
+    x:Class="GimboCovery.App.Views.ResultsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:b="clr-namespace:GimboCovery.App.Behaviors"
+    xmlns:c="clr-namespace:GimboCovery.App.Controls"
+    xmlns:l="clr-namespace:GimboCovery.App"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <DockPanel MaxWidth="{StaticResource PageMedium}" Margin="40,12,40,28">
+        <DockPanel Margin="0,0,0,16" DockPanel.Dock="Top">
+            <StackPanel Margin="24,0,0,0" VerticalAlignment="Bottom" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding HasFound, Converter={StaticResource Vis}}">
+                <ui:TextBox Width="240" Margin="0,0,8,0" VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Funde durchsuchen', 'Search the found files'}" Icon="{ui:SymbolIcon Search24}" PlaceholderText="{l:T 'Suchen: Name, Ordner …', 'Search: name, folder …'}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Margin="0,0,8,0" Command="{Binding OpenTargetCommand}" Style="{StaticResource Ghost}" ToolTip="{l:T 'Den Ordner mit den geretteten Dateien öffnen', 'Open the folder with the recovered files'}" Visibility="{Binding HasTargetFolder, Converter={StaticResource Vis}}">
+                    <c:IconText Icon="FolderOpen24" Text="{l:T 'Zielordner', 'Target folder'}" />
+                </Button>
+                <Button Command="{Binding RecoverCommand}" Style="{StaticResource GoButton}" ToolTip="{l:T 'Die markierten Dateien (ohne Markierung alle angezeigten) in einen Ordner auf einem anderen Laufwerk speichern', 'Save the marked files (without marks all shown ones) to a folder on another drive'}">
+                    <c:IconText Icon="ArrowDownload24" Text="{l:T 'Retten …', 'Recover …'}" />
+                </Button>
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Style="{StaticResource Caps}" Text="{Binding ResultsTitle, Converter={StaticResource Upper}}" TextTrimming="CharacterEllipsis" Visibility="{Binding ResultsTitle, Converter={StaticResource Vis}}" />
+                <TextBlock Style="{StaticResource H1}" Text="{l:T 'Funde', 'Found files'}" />
+            </StackPanel>
+        </DockPanel>
+
+        <ItemsControl DockPanel.Dock="Top" Focusable="False" ItemsSource="{Binding Jobs}" />
+
+        <Grid>
+            <Border Style="{StaticResource Card}" Visibility="{Binding HasFound, Converter={StaticResource NotVis}}">
+                <StackPanel MaxWidth="520" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <ui:SymbolIcon HorizontalAlignment="Center" FontSize="48" Foreground="{DynamicResource Text3}" Symbol="DocumentSearch24" />
+                    <TextBlock Margin="0,14,0,4" HorizontalAlignment="Center" Style="{StaticResource H2}" Text="{l:T 'Noch keine Funde', 'Nothing found yet'}" />
+                    <TextBlock Style="{StaticResource Wrapped}" Text="{l:T 'Unter Laufwerke oder Handy eine Suche starten. Was sie findet, erscheint hier, schon während sie läuft.', 'Start a scan under Drives or Phone. What it finds shows up here while it is still running.'}" TextAlignment="Center" />
+                    <WrapPanel Margin="0,18,0,0" HorizontalAlignment="Center">
+                        <Button Margin="0,0,8,0" Command="{Binding NavigateCommand}" CommandParameter="drives" Style="{StaticResource Ghost}" ToolTip="{l:T 'Zu den Laufwerken', 'To the drives'}">
+                            <c:IconText Icon="HardDrive20" Text="{l:T 'Laufwerke', 'Drives'}" />
+                        </Button>
+                        <Button Command="{Binding NavigateCommand}" CommandParameter="phone" Style="{StaticResource Ghost}" ToolTip="{l:T 'Zum Handy', 'To the phone'}">
+                            <c:IconText Icon="Phone24" Text="{l:T 'Handy', 'Phone'}" />
+                        </Button>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <Grid Visibility="{Binding HasFound, Converter={StaticResource Vis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="20" />
+                    <ColumnDefinition Width="0.4*" MaxWidth="340" />
+                </Grid.ColumnDefinitions>
+                <Border Padding="14" Style="{StaticResource Card}">
+                    <DockPanel>
+                        <DockPanel Margin="0,0,0,10" DockPanel.Dock="Top">
+                            <StackPanel Height="30" Margin="12,0,4,0" VerticalAlignment="Top" DockPanel.Dock="Right" Orientation="Horizontal">
+                                <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{l:T 'Nur gute Chancen', 'Good chances only'}" />
+                                <ui:ToggleSwitch AutomationProperties.Name="{l:T 'Nur gute Chancen', 'Good chances only'}" IsChecked="{Binding OnlyGood}" ToolTip="{l:T 'Nur Funde, deren Daten noch vollständig da sind', 'Only finds whose data is still complete'}" />
+                            </StackPanel>
+                            <ItemsControl Focusable="False" ItemsSource="{Binding Kinds}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <RadioButton AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.ShowKindCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Key}" GroupName="kind" IsChecked="{Binding Selected, Mode=OneWay}" Style="{StaticResource Segment}" ToolTip="{Binding SizeText}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="7" Height="7" Margin="0,0,7,0" c:Tint.Key="{Binding Tint}" Visibility="{Binding Tint, Converter={StaticResource Vis}}" />
+                                                <TextBlock Text="{Binding Name}" />
+                                                <TextBlock Margin="6,3,0,0" FontFamily="{StaticResource NumFont}" Foreground="{DynamicResource Text3}" Text="{Binding CountText}" />
+                                            </StackPanel>
+                                        </RadioButton>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </DockPanel>
+                        <TextBlock Margin="4,10,0,0" DockPanel.Dock="Bottom" FontSize="12" Foreground="{DynamicResource Text3}" Style="{StaticResource Muted}" Text="{Binding ShownText}" />
+                        <ListView AutomationProperties.Name="{l:T 'Funde', 'Found files'}" ItemsSource="{Binding FoundView}" SelectedItem="{Binding Current}" SelectionMode="Single" Style="{StaticResource Table}">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Width="42">
+                                        <GridViewColumn.Header>
+                                            <CheckBox AutomationProperties.Name="{l:T 'Alle markieren', 'Mark all'}" IsChecked="{Binding AllMarked}" Style="{StaticResource RowCheck}" ToolTip="{l:T 'Alle angezeigten markieren oder keine', 'Mark all shown or none'}" />
+                                        </GridViewColumn.Header>
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <CheckBox AutomationProperties.Name="{l:T 'Markiert', 'Marked'}" IsChecked="{Binding Marked}" Style="{StaticResource RowCheck}" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="230" Header="NAME">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <DockPanel>
+                                                    <ui:SymbolIcon Margin="0,0,9,0" FontSize="16" Foreground="{DynamicResource Text2}" Symbol="{Binding KindIcon}" />
+                                                    <TextBlock FontSize="13" Style="{StaticResource Body}" Text="{Binding Name}" ToolTip="{Binding Name}" />
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="158" Header="{l:T 'ORDNER', 'FOLDER'}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock FontSize="13" Style="{StaticResource Muted}" Text="{Binding Folder}" ToolTip="{Binding Folder}" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="80" Header="{l:T 'GRÖSSE', 'SIZE'}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock FontSize="13" Style="{StaticResource Body}" Text="{Binding SizeText}" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="130" Header="{l:T 'DATUM', 'DATE'}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock FontSize="13" Style="{StaticResource Muted}" Text="{Binding DateText}" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="164" Header="{l:T 'ZUSTAND', 'CONDITION'}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <DockPanel>
+                                                    <Ellipse Width="8" Height="8" Margin="0,0,8,0" c:Tint.Key="{Binding ChanceTint}" />
+                                                    <TextBlock FontSize="13" Style="{StaticResource Body}" Text="{Binding ChanceText}" />
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="112" Header="{l:T 'HERKUNFT', 'SOURCE'}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock FontSize="13" Style="{StaticResource Muted}" Text="{Binding OriginText}" ToolTip="{Binding Note}" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                    </DockPanel>
+                </Border>
+
+                <ScrollViewer Grid.Column="2" b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+                    <Border VerticalAlignment="Top" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Border Height="200" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource Stroke}" BorderThickness="1" CornerRadius="10">
+                                <Grid>
+                                    <Border Margin="1" CornerRadius="9" Visibility="{Binding Preview, Converter={StaticResource Vis}}">
+                                        <Border.Background>
+                                            <ImageBrush ImageSource="{Binding Preview}" Stretch="Uniform" />
+                                        </Border.Background>
+                                    </Border>
+                                    <TextBlock Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" Style="{StaticResource Wrapped}" Text="{Binding PreviewText}" />
+                                    <ui:SymbolIcon FontSize="40" Foreground="{DynamicResource Text3}" Symbol="Eye24" Visibility="{Binding Current, Converter={StaticResource NotVis}}" />
+                                </Grid>
+                            </Border>
+                            <TextBlock Margin="0,14,0,0" Style="{StaticResource H2}" Text="{Binding Current.Name, FallbackValue={l:T 'Einen Fund anklicken', 'Click a file'}, TargetNullValue={l:T 'Einen Fund anklicken', 'Click a file'}}" TextTrimming="None" TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource Wrapped}" Text="{Binding Current.Folder}" Visibility="{Binding Current.Folder, Converter={StaticResource Vis}, FallbackValue=Collapsed}" />
+                            <Border Margin="0,12,0,0" Style="{StaticResource Inset}" Visibility="{Binding Current, Converter={StaticResource Vis}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="84" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Margin="0,3" Style="{StaticResource Muted}" Text="{l:T 'Größe', 'Size'}" />
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,3" FontSize="13" Style="{StaticResource Body}" Text="{Binding Current.SizeText}" />
+                                    <TextBlock Grid.Row="1" Margin="0,3" Style="{StaticResource Muted}" Text="{l:T 'Datum', 'Date'}" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,3" FontSize="13" Style="{StaticResource Body}" Text="{Binding Current.DateText}" />
+                                    <TextBlock Grid.Row="2" Margin="0,3" Style="{StaticResource Muted}" Text="{l:T 'Zustand', 'Condition'}" />
+                                    <DockPanel Grid.Row="2" Grid.Column="1" Margin="0,3">
+                                        <Ellipse Width="8" Height="8" Margin="0,0,8,0" c:Tint.Key="{Binding Current.ChanceTint}" />
+                                        <TextBlock FontSize="13" Style="{StaticResource Body}" Text="{Binding Current.ChanceText}" />
+                                    </DockPanel>
+                                    <TextBlock Grid.Row="3" Margin="0,3" Style="{StaticResource Muted}" Text="{l:T 'Herkunft', 'Source'}" />
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,3" FontSize="13" Style="{StaticResource Body}" Text="{Binding Current.OriginText}" />
+                                    <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Margin="0,3" Style="{StaticResource Wrapped}" Text="{Binding Current.Note}" Visibility="{Binding Current.Note, Converter={StaticResource Vis}, FallbackValue=Collapsed}" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</UserControl>

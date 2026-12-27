@@ -13,7 +13,7 @@ public sealed partial class MainViewModel
     public ObservableCollection<PhoneDevice> Phones { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PhoneReady))]
+    [NotifyPropertyChangedFor(nameof(PhoneReady), nameof(PhoneName))]
     private PhoneDevice? _phone;
 
     [ObservableProperty]
@@ -23,6 +23,7 @@ public sealed partial class MainViewModel
     public bool HasAdb => AdbPath is not null;
     public string AdbText => AdbPath ?? L.T("Noch nicht da. Wird nur fürs Handy gebraucht und kommt direkt von Google (etwa 7 MB).", "Not there yet. Only needed for the phone, downloaded straight from Google (about 7 MB).");
     public bool NoAdb => AdbPath is null;
+    public string PhoneName => Phone is { } p ? (p.Model.Length > 0 ? p.Model : p.Serial) : "";
     public bool PhoneReady => Phone is { State: "device" };
 
     [ObservableProperty] private string _phoneStatus = "";
@@ -37,7 +38,7 @@ public sealed partial class MainViewModel
     {
         if (Waiting()) return;
         var cts = new CancellationTokenSource();
-        var job = StartJob(L.T("Lädt die Android-Werkzeuge (adb) von Google", "Downloading the Android tools (adb) from Google"), SymbolRegular.ArrowDownload24, cts.Cancel);
+        var job = StartJob(L.T("Lädt die Android-Werkzeuge (adb) von Google", "Downloading the Android tools (adb) from Google"), "Download", SymbolRegular.ArrowDownload24, cts.Cancel);
         try
         {
             using var http = AppUpdate.CreateClient();
@@ -46,7 +47,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or OperationCanceledException)
         {
-            Show(L.T("Download gescheitert: ", "Download failed: ") + ex.Message, InfoBarSeverity.Error);
+            Show(L.T("Download gescheitert: ", "Download failed: ") + ex.Message, Tone.Error);
         }
         finally
         {
@@ -58,8 +59,9 @@ public sealed partial class MainViewModel
     [RelayCommand]
     public async Task RefreshPhones()
     {
+        if (App.Demo is not null) return;
         FindAdb();
-        if (AdbPath is not { } adb || App.Demo is not null) return;
+        if (AdbPath is not { } adb) return;
         var serial = Phone?.Serial;
         var list = await Task.Run(() => Adb.Devices(adb));
         Phones.Clear();
@@ -77,7 +79,7 @@ public sealed partial class MainViewModel
     {
         if (AdbPath is not { } adb || PairAddress.Trim().Length == 0 || PairCode.Trim().Length == 0) return;
         var (ok, msg) = await Task.Run(() => Adb.Pair(adb, PairAddress.Trim(), PairCode.Trim()));
-        Show(msg, ok ? InfoBarSeverity.Success : InfoBarSeverity.Error);
+        Show(msg, ok ? Tone.Ok : Tone.Error);
     }
 
     [RelayCommand]
@@ -85,7 +87,7 @@ public sealed partial class MainViewModel
     {
         if (AdbPath is not { } adb || ConnectAddress.Trim().Length == 0) return;
         var (ok, msg) = await Task.Run(() => Adb.Connect(adb, ConnectAddress.Trim()));
-        Show(msg, ok ? InfoBarSeverity.Success : InfoBarSeverity.Error);
+        Show(msg, ok ? Tone.Ok : Tone.Error);
         if (ok) await RefreshPhones();
     }
 
@@ -94,11 +96,11 @@ public sealed partial class MainViewModel
     {
         if (AdbPath is not { } adb || Phone is not { State: "device" } phone || Waiting()) return;
         ClearResults();
-        ResultsTitle = L.T("Handy", "Phone") + " · " + (phone.Model.Length > 0 ? phone.Model : phone.Serial);
+        ResultsTitle = L.T("Handy", "Phone") + " · " + PhoneName;
         ResultsDisk = -1;
-        Navigate?.Invoke(typeof(Pages.ResultsPage));
+        Page = "found";
         var cts = new CancellationTokenSource();
-        var job = StartJob(ResultsTitle, SymbolRegular.Phone24, cts.Cancel);
+        var job = StartJob(ResultsTitle, L.T("Handysuche", "Phone scan"), SymbolRegular.Phone24, cts.Cancel);
         string stage = "";
         double fraction = 0;
         var ctx = new ScanContext(Enqueue, cts.Token, (f, s) => (fraction, stage) = (f, s));
@@ -106,24 +108,26 @@ public sealed partial class MainViewModel
         tick.Tick += (_, _) =>
         {
             Flush();
-            job.Update(fraction, L.T($"{ctx.Count:N0} Funde", $"{ctx.Count:N0} found"), stage);
+            job.Update(fraction, L.T($"{Fmt.Count(ctx.Count)} Funde", $"{Fmt.Count(ctx.Count)} found"), stage);
         };
         tick.Start();
         try
         {
             await Task.Run(() => Adb.Scan(adb, phone.Serial, ctx));
             Flush();
-            Show(L.T($"{ctx.Count:N0} Dateien gefunden.", $"{ctx.Count:N0} files found."), ctx.Count == 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
+            Show(L.T($"{Fmt.Count(ctx.Count)} Dateien gefunden.", $"{Fmt.Count(ctx.Count)} files found."), ctx.Count == 0 ? Tone.Warn : Tone.Ok);
+            FinishScan(job);
         }
         catch (OperationCanceledException)
         {
             Flush();
-            Show(L.T("Abgebrochen.", "Cancelled."), InfoBarSeverity.Warning);
+            Show(L.T("Abgebrochen.", "Cancelled."), Tone.Warn);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException)
         {
             Flush();
-            Show(ex.Message, InfoBarSeverity.Error);
+            Show(ex.Message, Tone.Error);
+            Finish(job, L.T("Suche gescheitert", "Scan failed"), ex.Message, Tone.Error);
         }
         finally
         {

@@ -1,0 +1,147 @@
+<UserControl
+    x:Class="GimboCovery.App.Views.PhoneView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:b="clr-namespace:GimboCovery.App.Behaviors"
+    xmlns:c="clr-namespace:GimboCovery.App.Controls"
+    xmlns:l="clr-namespace:GimboCovery.App"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <UserControl.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding RefreshPhonesCommand}" />
+    </UserControl.InputBindings>
+    <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="{StaticResource PageMedium}" Margin="40,12,40,48">
+            <DockPanel Margin="0,0,0,24">
+                <StackPanel Margin="24,0,0,0" VerticalAlignment="Bottom" DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Width="34" Padding="0" AutomationProperties.Name="{l:T 'Aktualisieren', 'Refresh'}" Command="{Binding RefreshPhonesCommand}" Style="{StaticResource Ghost}" ToolTip="{l:T 'Handys neu suchen (F5)', 'Look for phones again (F5)'}">
+                        <ui:SymbolIcon Style="{StaticResource BtnIconOnly}" Symbol="ArrowClockwise24" />
+                    </Button>
+                    <Button Margin="8,0,0,0" Command="{Binding ScanPhoneCommand}" IsEnabled="{Binding PhoneReady}" Style="{StaticResource GoButton}" ToolTip="{l:T 'Das gewählte Handy durchsuchen', 'Search the chosen phone'}" ToolTipService.ShowOnDisabled="True">
+                        <c:IconText Icon="Search24" Text="{l:T 'Handy durchsuchen', 'Search the phone'}" />
+                    </Button>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Foreground="{DynamicResource MusicBrush}" Style="{StaticResource Caps}" Text="ANDROID" />
+                    <TextBlock Style="{StaticResource H1}" Text="{l:T 'Handy', 'Phone'}" />
+                    <TextBlock MaxWidth="860" Margin="0,4,0,0" HorizontalAlignment="Left" Style="{StaticResource Wrapped}" Text="{l:T 'Papierkorb, Vorschaubilder gelöschter Fotos und Medien von WhatsApp und Telegram, über USB-Kabel oder WLAN.', 'Recycle bin, thumbnails of deleted photos and WhatsApp and Telegram media, via USB cable or Wi-Fi.'}" />
+                </StackPanel>
+            </DockPanel>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="20" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="20" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Caps}" Text="{l:T 'GERÄT', 'DEVICE'}" />
+                        <TextBlock Margin="0,2,0,12" Style="{StaticResource H2}" Text="{l:T 'Handy wählen', 'Choose the phone'}" />
+                        <ListBox Margin="0,0,0,10" AutomationProperties.Name="{l:T 'Handys', 'Phones'}" ItemsSource="{Binding Phones}" SelectedItem="{Binding Phone}" Style="{StaticResource PickList}" Visibility="{Binding Phones.Count, Converter={StaticResource Vis}}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="14,11">
+                                        <ui:SymbolIcon Margin="0,0,14,0" FontSize="22" Foreground="{DynamicResource Text2}" Symbol="Phone24" />
+                                        <StackPanel VerticalAlignment="Center" DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Ellipse x:Name="Dot" Width="8" Height="8" Margin="0,0,7,0" Fill="{DynamicResource WarnBrush}" />
+                                            <TextBlock x:Name="State" Style="{StaticResource Muted}" Text="{Binding State}" />
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock FontWeight="SemiBold" Style="{StaticResource Body}" Text="{Binding Model}" Visibility="{Binding Model, Converter={StaticResource Vis}}" />
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource Text3}" Style="{StaticResource Muted}" Text="{Binding Serial}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding State}" Value="device">
+                                            <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource OkBrush}" />
+                                            <Setter TargetName="State" Property="Text" Value="{l:T 'Bereit', 'Ready'}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding State}" Value="unauthorized">
+                                            <Setter TargetName="State" Property="Text" Value="{l:T 'Am Handy zulassen', 'Allow on the phone'}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding State}" Value="offline">
+                                            <Setter TargetName="State" Property="Text" Value="{l:T 'Nicht erreichbar', 'Not reachable'}" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Margin="0,0,0,12" Style="{StaticResource Wrapped}" Text="{Binding PhoneStatus}" Visibility="{Binding PhoneStatus, Converter={StaticResource Vis}}" />
+                        <Border Style="{StaticResource Inset}" Visibility="{Binding HasAdb, Converter={StaticResource Vis}}">
+                            <DockPanel>
+                                <ui:SymbolIcon Margin="0,0,12,0" FontSize="18" Foreground="{DynamicResource OkBrush}" Symbol="Checkmark24" />
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{l:T 'Android-Werkzeuge (adb) geladen', 'Android tools (adb) downloaded'}" ToolTip="{Binding AdbText}" />
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource Inset}" Visibility="{Binding NoAdb, Converter={StaticResource Vis}}">
+                            <DockPanel>
+                                <Button Margin="14,0,0,0" VerticalAlignment="Center" Command="{Binding DownloadAdbCommand}" DockPanel.Dock="Right" Height="34" FontSize="13" Padding="16,0" Style="{StaticResource GoButton}" ToolTip="{l:T 'adb von dl.google.com laden', 'Download adb from dl.google.com'}">
+                                    <c:IconText Icon="ArrowDownload24" Text="{l:T 'Laden', 'Download'}" />
+                                </Button>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource Wrapped}" Text="{l:T 'Zuerst die Android-Werkzeuge (adb) von Google laden, etwa 7 MB. Einmalig, sie kommen nach Programme\\Gimbo Covery.', 'First download the Android tools (adb) from Google, about 7 MB. Once only, they go to Program Files\\Gimbo Covery.'}" />
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Caps}" Text="{l:T 'AM HANDY', 'ON THE PHONE'}" />
+                        <TextBlock Margin="0,2,0,12" Style="{StaticResource H2}" Text="{l:T 'USB-Debugging einschalten', 'Turn on USB debugging'}" />
+                        <DockPanel Margin="0,5">
+                            <Border Width="26" Height="26" Margin="0,0,12,0" Background="{DynamicResource SelectFill}" CornerRadius="13">
+                                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" Style="{StaticResource Num}" Text="1" />
+                            </Border>
+                            <TextBlock VerticalAlignment="Center" Style="{StaticResource Wrapped}" Text="{l:T 'Einstellungen › Über das Telefon › siebenmal auf „Build-Nummer“ tippen', 'Settings › About phone › tap “Build number” seven times'}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,5">
+                            <Border Width="26" Height="26" Margin="0,0,12,0" Background="{DynamicResource SelectFill}" CornerRadius="13">
+                                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" Style="{StaticResource Num}" Text="2" />
+                            </Border>
+                            <TextBlock VerticalAlignment="Center" Style="{StaticResource Wrapped}" Text="{l:T 'Einstellungen › System › Entwickleroptionen › „USB-Debugging“ an', 'Settings › System › Developer options › turn on “USB debugging”'}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,5">
+                            <Border Width="26" Height="26" Margin="0,0,12,0" Background="{DynamicResource SelectFill}" CornerRadius="13">
+                                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" Style="{StaticResource Num}" Text="3" />
+                            </Border>
+                            <TextBlock VerticalAlignment="Center" Style="{StaticResource Wrapped}" Text="{l:T 'Kabel anstecken und am Handy „USB-Debugging zulassen“ bestätigen', 'Plug in the cable and confirm “Allow USB debugging” on the phone'}" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Row="2" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Caps}" Text="{l:T 'OHNE KABEL (AB ANDROID 11)', 'WITHOUT A CABLE (ANDROID 11 AND LATER)'}" />
+                        <TextBlock Margin="0,2,0,4" Style="{StaticResource H2}" Text="{l:T 'Über WLAN verbinden', 'Connect via Wi-Fi'}" />
+                        <TextBlock Margin="0,0,0,14" Style="{StaticResource Wrapped}" Text="{l:T 'Entwickleroptionen › „Debugging über WLAN“ › „Gerät über einen Kopplungscode koppeln“. Adresse und Code von dort eintragen, danach die Adresse unter „IP-Adresse und Port“ zum Verbinden.', 'Developer options › “Wireless debugging” › “Pair device with pairing code”. Enter address and code from there, then the address under “IP address and port” to connect.'}" />
+                        <StackPanel IsEnabled="{Binding HasAdb}">
+                            <WrapPanel>
+                                <ui:TextBox Width="200" Margin="0,0,8,8" AutomationProperties.Name="{l:T 'Kopplungsadresse', 'Pairing address'}" PlaceholderText="192.168.1.20:37099" Text="{Binding PairAddress, UpdateSourceTrigger=PropertyChanged}" />
+                                <ui:TextBox Width="110" Margin="0,0,8,8" AutomationProperties.Name="{l:T 'Kopplungscode', 'Pairing code'}" PlaceholderText="Code" Text="{Binding PairCode, UpdateSourceTrigger=PropertyChanged}" />
+                                <Button Margin="0,0,0,8" Command="{Binding PairCommand}" Style="{StaticResource Ghost}" ToolTip="{l:T 'Einmalig je Handy', 'Once per phone'}">
+                                    <c:IconText Icon="Link24" Text="{l:T 'Koppeln', 'Pair'}" />
+                                </Button>
+                            </WrapPanel>
+                            <WrapPanel>
+                                <ui:TextBox Width="200" Margin="0,0,8,0" AutomationProperties.Name="{l:T 'Adresse zum Verbinden', 'Address to connect'}" PlaceholderText="192.168.1.20:41235" Text="{Binding ConnectAddress, UpdateSourceTrigger=PropertyChanged}" />
+                                <Button Command="{Binding ConnectCommand}" Style="{StaticResource Ghost}" ToolTip="{l:T 'Mit dem gekoppelten Handy verbinden', 'Connect to the paired phone'}">
+                                    <c:IconText Icon="PlugConnected24" Text="{l:T 'Verbinden', 'Connect'}" />
+                                </Button>
+                            </WrapPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Row="2" Grid.Column="2" BorderBrush="{DynamicResource WarnLine}" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Caps}" Text="{l:T 'GUT ZU WISSEN', 'GOOD TO KNOW'}" />
+                        <TextBlock Margin="0,2,0,6" Style="{StaticResource H2}" Text="{l:T 'Was ohne Root nicht geht', 'What does not work without root'}" />
+                        <TextBlock Style="{StaticResource Wrapped}" Text="{l:T 'Android verschlüsselt den internen Speicher und leert gelöschte Bereiche sofort. Außerhalb von Papierkorb und Vorschaubildern kann darum kein Programm etwas zurückholen. Eine Speicherkarte besser herausnehmen und unter Laufwerke durchsuchen: dort klappt auch die Tiefensuche.', 'Android encrypts the internal storage and wipes deleted areas right away. So no program can bring back anything outside the recycle bin and thumbnails. Better take out a memory card and search it under Drives: the deep scan works there too.'}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

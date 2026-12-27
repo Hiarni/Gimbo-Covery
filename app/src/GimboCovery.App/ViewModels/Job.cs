@@ -7,7 +7,7 @@ using Wpf.Ui.Controls;
 
 namespace GimboCovery.App.ViewModels;
 
-/// <summary>Laufender Vorgang für die gemeinsame Fortschrittskarte; die Zeiten laufen jede Sekunde mit.</summary>
+/// <summary>Laufender Vorgang für Titelleiste, Fortschrittskarte, Ring und Infobereich; die Zeiten laufen jede Sekunde mit.</summary>
 public sealed partial class Job : ObservableObject
 {
     private readonly ObservableCollection<Job> _owner;
@@ -28,23 +28,26 @@ public sealed partial class Job : ObservableObject
     [ObservableProperty] private bool _isLong;
 
     public string Title { get; }
+    /// <summary>Ein Wort für den Ring der Übersicht und Überschriften von Hinweisen.</summary>
+    public string Short { get; }
     public SymbolRegular Icon { get; }
+    public TimeSpan Duration => DateTime.Now - _eta.Start;
     public bool CanCancel => _cancel is not null;
     public string Percent => $"{Math.Clamp(Value, 0, 1) * 100:0} %";
     public bool HasExtra => Extra.Length > 0;
     public bool HasNow => Now.Length > 0;
 
-    private Job(ObservableCollection<Job> owner, string title, SymbolRegular icon, Action? cancel, DateTime? start = null)
+    private Job(ObservableCollection<Job> owner, string title, string brief, SymbolRegular icon, Action? cancel, DateTime? start = null)
     {
-        (_owner, Title, Icon, _cancel, _eta) = (owner, title, icon, cancel, new Eta(start));
+        (_owner, Title, Short, Icon, _cancel, _eta) = (owner, title, brief, icon, cancel, new Eta(start));
         _timer.Tick += (_, _) => Tick();
         Tick();
     }
 
     /// <summary><see cref="End"/> nimmt ihn wieder heraus.</summary>
-    public static Job Start(ObservableCollection<Job> owner, string title, SymbolRegular icon, Action? cancel = null)
+    public static Job Start(ObservableCollection<Job> owner, string title, string brief, SymbolRegular icon, Action? cancel = null)
     {
-        var job = new Job(owner, title, icon, cancel);
+        var job = new Job(owner, title, brief, icon, cancel);
         owner.Add(job);
         job._timer.Start();
         return job;
@@ -74,8 +77,9 @@ public sealed partial class Job : ObservableObject
     [RelayCommand]
     private void Cancel()
     {
+        if (Cancelling || _cancel is null) return;
         Cancelling = true;
-        _cancel?.Invoke();
+        _cancel();
     }
 
     partial void OnValueChanged(double value) => OnPropertyChanged(nameof(Percent));
@@ -89,7 +93,7 @@ public sealed partial class Job : ObservableObject
         if (n - _eta.Start >= TimeSpan.FromSeconds(4)) IsLong = true;
         if (_eta.Remaining(Value, n) is { } r)
         {
-            Remaining = L.T($"etwa {Eta.Clock(r)}", $"about {Eta.Clock(r)}");
+            Remaining = About(r);
             EndsAt = $"{n + r:HH:mm}";
         }
         else
@@ -99,10 +103,15 @@ public sealed partial class Job : ObservableObject
         }
     }
 
+    // „etwa 12 min“ statt „11:55“, das sähe neben „Fertig gegen“ wie eine Uhrzeit aus
+    private static string About(TimeSpan r) => r.TotalMinutes < 1 ? L.T("unter 1 min", "under 1 min")
+        : r.TotalMinutes < 60 ? L.T($"etwa {Math.Ceiling(r.TotalMinutes):0} min", $"about {Math.Ceiling(r.TotalMinutes):0} min")
+        : L.T($"etwa {(int)r.TotalHours} h {r.Minutes} min", $"about {(int)r.TotalHours} h {r.Minutes} min");
+
     /// <summary>Nur für Bildschirmfotos.</summary>
-    public static Job Demo(ObservableCollection<Job> owner, string title, SymbolRegular icon, TimeSpan since, double value, string count, string now)
+    public static Job Demo(ObservableCollection<Job> owner, string title, string brief, SymbolRegular icon, TimeSpan since, double value, string count, string now)
     {
-        var job = new Job(owner, title, icon, () => { }, DateTime.Now - since);
+        var job = new Job(owner, title, brief, icon, () => { }, DateTime.Now - since);
         owner.Add(job);
         job.Update(value, count, now);
         return job;

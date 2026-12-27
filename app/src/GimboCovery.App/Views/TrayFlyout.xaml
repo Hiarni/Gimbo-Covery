@@ -1,0 +1,131 @@
+<Window
+    x:Class="GimboCovery.App.Views.TrayFlyout"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:GimboCovery.App.Controls"
+    xmlns:l="clr-namespace:GimboCovery.App"
+    Title="Gimbo Covery"
+    Width="364"
+    AllowsTransparency="True"
+    Background="Transparent"
+    FontFamily="{StaticResource UiFont}"
+    ResizeMode="NoResize"
+    ShowInTaskbar="False"
+    SizeToContent="Height"
+    Topmost="True"
+    UseLayoutRounding="True"
+    WindowStyle="None">
+    <Window.Resources>
+        <Style x:Key="Head" TargetType="TextBlock" BasedOn="{StaticResource Caps}">
+            <Setter Property="Margin" Value="0,14,0,2" />
+        </Style>
+        <Style x:Key="Row" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,5,0,0" />
+        </Style>
+        <Style x:Key="Val" TargetType="TextBlock" BasedOn="{StaticResource Num}">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Margin" Value="12,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="DockPanel.Dock" Value="Right" />
+        </Style>
+    </Window.Resources>
+    <Border Margin="14" Padding="18,16" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource Stroke2}" BorderThickness="1" CornerRadius="12" Effect="{DynamicResource ShadowCard}">
+        <StackPanel>
+            <DockPanel>
+                <Image Width="26" Height="26" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality" Source="/Assets/icon-small-128.png" />
+                <Border Padding="9,3" VerticalAlignment="Center" Background="{DynamicResource Bg3}" CornerRadius="10" DockPanel.Dock="Right">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7" Height="7" Margin="0,0,6,0">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{DynamicResource OkBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Busy}" Value="True">
+                                            <Setter Property="Fill" Value="{DynamicResource WarnBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock FontSize="11.5">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                    <Setter Property="Text" Value="{l:T 'Bereit', 'Ready'}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Busy}" Value="True">
+                                            <Setter Property="Text" Value="{l:T 'Läuft', 'Running'}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+                <TextBlock VerticalAlignment="Center" Style="{StaticResource H2}" Text="Gimbo Covery" />
+            </DockPanel>
+
+            <StackPanel DataContext="{Binding CurrentJob}" Visibility="{Binding DataContext.Busy, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Vis}}">
+                <Border Margin="0,14,0,6" Background="{DynamicResource Bg0}" Style="{StaticResource Inset}">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock FontSize="20" Style="{StaticResource Val}" Text="{Binding Percent}" />
+                            <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Style="{StaticResource Body}" Text="{Binding Title}" />
+                        </DockPanel>
+                        <c:Meter Margin="0,8" Value="{Binding Value}" />
+                        <TextBlock FontSize="12" Style="{StaticResource Muted}" Text="{Binding Now}" />
+                    </StackPanel>
+                </Border>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Val}" Text="{Binding Count}" />
+                    <TextBlock Style="{StaticResource Muted}" Text="{l:T 'Stand', 'Progress'}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Val}" Text="{Binding Elapsed}" />
+                    <TextBlock Style="{StaticResource Muted}" Text="{l:T 'Vergangen', 'Elapsed'}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Val}" Text="{Binding Remaining}" />
+                    <TextBlock Style="{StaticResource Muted}" Text="{l:T 'Restzeit', 'Time left'}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Val}" Text="{Binding EndsAt}" />
+                    <TextBlock Style="{StaticResource Muted}" Text="{l:T 'Fertig gegen', 'Done around'}" />
+                </DockPanel>
+            </StackPanel>
+
+            <StackPanel Visibility="{Binding Busy, Converter={StaticResource NotVis}}">
+                <TextBlock Style="{StaticResource Head}" Text="{l:T 'LETZTE SUCHE', 'LAST SCAN'}" />
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Val}" Text="{Binding FoundText}" />
+                    <TextBlock Style="{StaticResource Muted}" Text="{l:T 'Funde', 'Found'}" />
+                </DockPanel>
+                <DockPanel Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Val}" Text="{Binding GoodText}" />
+                    <TextBlock Style="{StaticResource Muted}" Text="{l:T 'Gute Chancen', 'Good chances'}" />
+                    <c:Meter Margin="12,0,0,0" VerticalAlignment="Center" Fill="{DynamicResource OkBrush}" Value="{Binding GoodShare}" />
+                </DockPanel>
+                <TextBlock Style="{StaticResource Head}" Text="{l:T 'ANGESCHLOSSEN', 'CONNECTED'}" />
+                <ItemsControl Focusable="False" ItemsSource="{Binding HomeDrives}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Style="{StaticResource Row}">
+                                <TextBlock Style="{StaticResource Val}" Text="{Binding SizeText}" />
+                                <TextBlock Style="{StaticResource Muted}" Text="{Binding Title}" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <DockPanel Style="{StaticResource Row}" Visibility="{Binding PhoneReady, Converter={StaticResource Vis}}">
+                    <TextBlock Style="{StaticResource Val}" Text="{l:T 'Handy', 'Phone'}" />
+                    <TextBlock Style="{StaticResource Muted}" Text="{Binding PhoneName}" />
+                </DockPanel>
+            </StackPanel>
+
+            <UniformGrid Margin="-5,18,-5,0" Rows="1">
+                <Button Margin="5,0" Click="Open_Click" Content="{l:T 'Öffnen', 'Open'}" Style="{StaticResource Ghost}" ToolTip="{l:T 'Das Fenster zeigen', 'Show the window'}" />
+                <Button Height="34" Margin="5,0" Padding="14,0" Click="Search_Click" Content="{l:T 'Suchen', 'Search'}" FontSize="13" Style="{StaticResource GoButton}" ToolTip="{l:T 'Ein Laufwerk zum Durchsuchen wählen', 'Choose a drive to search'}" Visibility="{Binding Busy, Converter={StaticResource NotVis}}" />
+                <Button Margin="5,0" Style="{StaticResource StopButton}" />
+            </UniformGrid>
+        </StackPanel>
+    </Border>
+</Window>

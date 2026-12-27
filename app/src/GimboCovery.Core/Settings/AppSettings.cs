@@ -44,7 +44,16 @@ public sealed class AppSettings
     /// <summary>Als leer gilt auch eine Datei aus lauter Nullen.</summary>
     public bool HideEmpty { get; set; } = true;
 
-    public bool SidebarOpen { get; set; }
+    /// <summary>Seitenleiste mit Beschriftung, sonst schmal mit Symbolen.</summary>
+    public bool SidebarLabels { get; set; } = true;
+
+    public bool ShowTrayIcon { get; set; } = true;
+    public bool CloseToTray { get; set; }
+    /// <summary>Hinweis, wenn etwas fertig ist und das Fenster nicht im Vordergrund.</summary>
+    public bool NotifyDone { get; set; } = true;
+    public bool NotifyUpdate { get; set; } = true;
+    public bool PlaySound { get; set; } = true;
+
     public WindowPlace? Window { get; set; }
 
     public void Normalize()

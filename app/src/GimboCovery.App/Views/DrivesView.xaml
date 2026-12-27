@@ -1,0 +1,62 @@
+<UserControl
+    x:Class="GimboCovery.App.Views.DrivesView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:b="clr-namespace:GimboCovery.App.Behaviors"
+    xmlns:c="clr-namespace:GimboCovery.App.Controls"
+    xmlns:l="clr-namespace:GimboCovery.App"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <UserControl.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding RefreshDrivesCommand}" />
+    </UserControl.InputBindings>
+    <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="{StaticResource PageMedium}" Margin="40,12,40,48">
+            <DockPanel Margin="0,0,0,24">
+                <StackPanel Margin="24,0,0,0" VerticalAlignment="Bottom" DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Margin="0,0,8,0" Command="{Binding OpenImageCommand}" Style="{StaticResource Ghost}" ToolTip="{l:T 'Ein Abbild (.img, .dd, feste .vhd) wie ein Laufwerk durchsuchen', 'Search an image (.img, .dd, fixed .vhd) like a drive'}">
+                        <c:IconText Icon="DocumentData24" Text="{l:T 'Abbild öffnen …', 'Open image …'}" />
+                    </Button>
+                    <Button Width="34" Padding="0" AutomationProperties.Name="{l:T 'Aktualisieren', 'Refresh'}" Command="{Binding RefreshDrivesCommand}" Style="{StaticResource Ghost}" ToolTip="{l:T 'Laufwerke neu einlesen (F5), etwa nach dem Anstecken eines USB-Sticks', 'Reload drives (F5), e.g. after plugging in a USB stick'}">
+                        <ui:SymbolIcon Style="{StaticResource BtnIconOnly}" Symbol="ArrowClockwise24" />
+                    </Button>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Foreground="{DynamicResource DocumentBrush}" Style="{StaticResource Caps}" Text="{l:T 'SUCHEN', 'SEARCH'}" />
+                    <TextBlock Style="{StaticResource H1}" Text="{l:T 'Laufwerke', 'Drives'}" />
+                    <TextBlock MaxWidth="860" Margin="0,4,0,0" HorizontalAlignment="Left" Style="{StaticResource Wrapped}" Text="{l:T 'Wo lag, was fehlt? Gimbo Covery liest nur und schreibt nie auf das gewählte Laufwerk.', 'Where was what is missing? Gimbo Covery only reads and never writes to the chosen drive.'}" />
+                </StackPanel>
+            </DockPanel>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="20" />
+                    <ColumnDefinition Width="380" />
+                </Grid.ColumnDefinitions>
+                <Border Padding="10" VerticalAlignment="Top" Style="{StaticResource Card}">
+                    <ListBox AutomationProperties.Name="{l:T 'Laufwerke', 'Drives'}" ItemTemplate="{StaticResource SourceTemplate}" ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}" Style="{StaticResource PickList}" />
+                </Border>
+                <Border Grid.Column="2" VerticalAlignment="Top" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Caps}" Text="{l:T 'GEWÄHLT', 'SELECTED'}" />
+                        <TextBlock Margin="0,4,0,0" FontSize="20" Style="{StaticResource H2}" Text="{Binding Source.Title, FallbackValue='–', TargetNullValue='–'}" TextTrimming="None" TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource Muted}" Text="{Binding Source.FullText}" Visibility="{Binding HasSource, Converter={StaticResource Vis}}" />
+                        <TextBlock Margin="0,14,0,18" Style="{StaticResource Wrapped}" Text="{Binding SourceHint}" />
+                        <Button Command="{Binding QuickScanCommand}" IsEnabled="{Binding CanQuick}" Style="{StaticResource GoButton}" ToolTip="{l:T 'Gelöschte Dateien mit Namen und Ordnern, dazu Papierkorb und Schattenkopien; dauert Sekunden bis Minuten', 'Deleted files with names and folders, plus the recycle bin and shadow copies; takes seconds to minutes'}" ToolTipService.ShowOnDisabled="True">
+                            <c:IconText Icon="Search24" Text="{l:T 'Schnellsuche', 'Quick scan'}" />
+                        </Button>
+                        <Button Height="44" Margin="0,10,0,0" Command="{Binding DeepScanCommand}" FontSize="14" IsEnabled="{Binding HasSource}" Style="{StaticResource Ghost}" ToolTip="{l:T 'Jeden Sektor nach Fotos, Videos, Dokumenten und mehr durchsuchen, auch nach dem Formatieren; ohne Originalnamen, dauert je nach Größe Stunden', 'Search every sector for photos, videos, documents and more, even after formatting; without original names, takes hours depending on size'}" ToolTipService.ShowOnDisabled="True">
+                            <c:IconText Icon="ScanText24" Text="{l:T 'Tiefensuche', 'Deep scan'}" />
+                        </Button>
+                    <Border Margin="0,18,0,0" BorderBrush="{DynamicResource WarnLine}" Style="{StaticResource Inset}">
+                        <DockPanel>
+                            <ui:SymbolIcon Margin="0,1,12,0" VerticalAlignment="Top" FontSize="18" Foreground="{DynamicResource WarnBrush}" Symbol="Warning24" />
+                            <TextBlock Style="{StaticResource Wrapped}" Text="{l:T 'Bis zur Rettung nichts mehr auf dieses Laufwerk speichern. Jede neue Datei kann die gesuchten überschreiben.', 'Save nothing more to this drive until the recovery. Every new file can overwrite the ones you are looking for.'}" />
+                        </DockPanel>
+                    </Border>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -19,7 +19,7 @@
 
 </div>
 
-![Found files](docs/screenshots/en/funde.png)
+![Overview](docs/screenshots/en/uebersicht.png)
 
 ## Quick start
 
@@ -39,6 +39,8 @@
 | **Found** | Filter, search, preview and condition (Good, Partly overwritten, Overwritten) |
 | **Phone** | Android via USB or Wi-Fi: recycle bin, thumbnails of deleted photos, WhatsApp and Telegram media |
 | **Image** | Copy a dying drive into a file once and scan that instead; open existing images (`.img`, `.dd`, `.raw`, `.vhd`) |
+| **Notification area** | Card with the scan status, menu, notification and sound when something is done; optionally the scan continues there |
+| **Appearance** | Light, dark or like Windows; sidebar with icons only or with labels |
 | **Updates** | Signed and verified, automatic if you like; changelog built in |
 
 ## What works, what doesn't
@@ -59,16 +61,20 @@
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/en/laufwerke.png" alt="Drives"><br><sub><b>Pick a drive</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/laufwerke.png" alt="Choose a drive"><br><sub><b>Choose a drive</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/funde.png" alt="Found files"><br><sub><b>Found files</b></sub></td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/screenshots/en/funde-laeuft.png" alt="Scan running"><br><sub><b>Scan running</b></sub></td>
-</tr>
-<tr>
 <td width="50%"><img src="docs/screenshots/en/handy.png" alt="Phone"><br><sub><b>Phone</b></sub></td>
-<td width="50%"><img src="docs/screenshots/en/abbild.png" alt="Image"><br><sub><b>Image</b></sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/en/einstellungen.png" alt="Settings"><br><sub><b>Settings</b></sub></td>
-<td><img src="docs/screenshots/en/laufwerke-hell.png" alt="Light theme"><br><sub><b>Light theme</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/abbild.png" alt="Image"><br><sub><b>Image</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/einstellungen.png" alt="Settings"><br><sub><b>Settings</b></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/uebersicht-hell.png" alt="Light theme"><br><sub><b>Light theme</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/uebersicht-schmal.png" alt="Narrow sidebar"><br><sub><b>Narrow sidebar</b></sub></td>
 </tr>
 </table>
 

@@ -29,7 +29,7 @@ public class ChangelogTests
         var e = Changelog.Parse(md);
         Assert.Equal(["1.1.0", "1.0.0"], e.Select(x => x.Version));
         Assert.Equal(["Neu: Punkt eins mit Link", "Punkt zwei"], e[0].Points);
-        Assert.Equal(["Fehler A behoben"], e[0].Fixes);
+        Assert.Equal("Fehler A behoben", Assert.Single(e[0].Fixes).Text);
         Assert.Equal(["Start"], e[1].Points);
         Assert.Empty(e[1].Fixes);
     }

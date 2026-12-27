@@ -25,6 +25,11 @@ public sealed class DemoData
         Src(SourceKind.Volume, L.T("Fotos (D:)", "Photos (D:)"), "", FsType.Ntfs, 2000.4, @"D:\");
         Src(SourceKind.Volume, L.T("Partition ohne Buchstaben", "Partition without letter"), "", FsType.Unknown, 120.0);
 
+        vm.Phones.Add(new Core.Android.PhoneDevice("37121FDJH00142", "device", "Pixel 8"));
+        vm.Phone = vm.Phones[0];
+        vm.AdbPath = @"C:\Program Files\Gimbo Covery\platform-tools\adb.exe";
+        vm.ImageResult = L.T("Fertig: 64 GB ohne Lesefehler.", "Done: 64 GB without read errors.");
+
         vm.ResultsTitle = L.T("Schnellsuche · USB-Stick (E:)", "Quick scan · USB stick (E:)");
         var when = new DateTime(2026, 11, 28, 14, 12, 0);
         int n = 0;

@@ -1,13 +1,17 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using GimboCovery.App.Pages;
+using System.Windows.Threading;
+using GimboCovery.App.Services;
 using GimboCovery.App.ViewModels;
+using GimboCovery.App.Views;
 using GimboCovery.Core.Util;
+using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
 
 namespace GimboCovery.App;
 
-/// <summary>Alle Seiten dunkel und hell als PNG, dann Ende.</summary>
+/// <summary>Alle Seiten, Karte, Menü, Hinweise und Rückfrage hell und dunkel als PNG, dann Ende.</summary>
 public static class Screenshots
 {
     public static async Task RunAsync(MainWindow window, string folder)
@@ -17,45 +21,54 @@ public static class Screenshots
             var vm = App.Vm;
             App.Demo!.Fill(vm);
             vm.UpdateText = L.T("Aktuell.", "Up to date.");
-            // GIMBO_SHOT_SIZE=1000x640 (kleinste Fenstergröße) zeigt abgeschnittene Texte
+            // GIMBO_SHOT_SIZE=1080x680 (kleinste Fenstergröße) zeigt abgeschnittene Texte
             if (Environment.GetEnvironmentVariable("GIMBO_SHOT_SIZE")?.Split('x') is [var sw, var sh] && double.TryParse(sw, out var ww) && double.TryParse(sh, out var hh))
                 (window.Width, window.Height) = (ww, hh);
 
-            foreach (var (theme, suffix) in new[] { (Wpf.Ui.Appearance.ApplicationTheme.Light, "-hell"), (Wpf.Ui.Appearance.ApplicationTheme.Dark, "") })
+            foreach (var (light, suffix) in new[] { (true, "-hell"), (false, "") })
             {
-                ThemeHelper.Apply(theme);
-                await Settle();
+                vm.Design = light ? Core.Settings.ThemeMode.Light : Core.Settings.ThemeMode.Dark;
+                async Task Page(string page, string name)
+                {
+                    vm.Page = page;
+                    await Save((FrameworkElement)window.Content, folder, name + suffix);
+                }
 
                 vm.Source = vm.Sources[1];
-                window.NavigateTo(typeof(DrivesPage));
-                await Save(window, folder, "laufwerke" + suffix);
-
-                window.NavigateTo(typeof(ResultsPage));
+                await Page("home", "uebersicht");
+                await Page("drives", "laufwerke");
                 vm.Current = vm.Found[2];
-                await Save(window, folder, "funde" + suffix);
-                var job = ViewModels.Job.Demo(vm.Jobs, vm.ResultsTitle, Wpf.Ui.Controls.SymbolRegular.ScanText24, TimeSpan.FromMinutes(7), 0.37,
+                await Page("found", "funde");
+                await Page("phone", "handy");
+                await Page("image", "abbild");
+                foreach (var tab in new[] { 0, 1, 2, 3 })
+                {
+                    vm.SettingsTab = tab;
+                    await Page("settings", "einstellungen" + (tab == 0 ? "" : "-" + tab));
+                }
+                vm.SettingsTab = 0;
+
+                vm.SidebarLabels = false;
+                await Page("home", "uebersicht-schmal");
+                vm.SidebarLabels = true;
+
+                vm.Show(L.T("1.284 Dateien gefunden.", "1,284 files found."), Tone.Ok);
+                await Card(new TrayFlyout(vm, _ => { }), folder, "infobereich" + suffix);
+                using (var tray = new Tray(vm, _ => { }, () => { })) await Menu(tray, folder, "menue" + suffix);
+
+                var job = Job.Demo(vm.Jobs, vm.ResultsTitle, L.T("Schnellsuche", "Quick scan"), SymbolRegular.Search24, TimeSpan.FromMinutes(7), 0.37,
                     L.T("1.284 Funde", "1,284 found"), L.T("Durchsucht 22,1 GB von 59,6 GB", "Searched 22.1 GB of 59.6 GB"));
-                await Save(window, folder, "funde-laeuft" + suffix);
+                await Page("home", "uebersicht-laeuft");
+                vm.Notice = "";
+                await Page("found", "funde-laeuft");
+                await Card(new TrayFlyout(vm, _ => { }), folder, "infobereich-laeuft" + suffix);
+                using (var tray = new Tray(vm, _ => { }, () => { })) await Menu(tray, folder, "menue-laeuft" + suffix);
                 job.End();
 
-                window.NavigateTo(typeof(PhonePage));
-                await Save(window, folder, "handy" + suffix);
-
-                vm.Source = vm.Sources[0];
-                window.NavigateTo(typeof(ImagePage));
-                await Save(window, folder, "abbild" + suffix);
-
-                window.NavigateTo(typeof(SettingsPage));
-                await Save(window, folder, "einstellungen" + suffix);
-                if (FindChild<System.Windows.Controls.TabControl>(window) is { } tabs)
-                {
-                    for (var i = 1; i < tabs.Items.Count; i++)
-                    {
-                        tabs.SelectedIndex = i;
-                        await Save(window, folder, $"einstellungen-{i}" + suffix);
-                    }
-                    tabs.SelectedIndex = 0;
-                }
+                await Card(new Toast(new Note(L.T("Suche fertig", "Scan finished"), L.T("1.284 Dateien gefunden, 1.091 mit guten Chancen", "1,284 files found, 1,091 with good chances"), Tone.Ok, SymbolRegular.Search24, L.T("Funde ansehen", "View found files")), () => { }), folder, "hinweis" + suffix);
+                await Card(new Toast(new Note(L.T("Suche gescheitert", "Scan failed"), L.T("Das Laufwerk wurde getrennt.", "The drive was disconnected."), Tone.Error, SymbolRegular.Warning24), () => { }), folder, "hinweis-fehler" + suffix);
+                await Card(new DialogWindow(L.T("Es läuft noch: Schnellsuche · USB-Stick (E:). Abbrechen und beenden? Schon gerettete Dateien bleiben.", "Still running: Quick scan · USB stick (E:). Cancel and exit? Files already recovered are kept."),
+                    L.T("Beenden", "Exit"), L.T("Weiterlaufen lassen", "Keep running")), folder, "rueckfrage" + suffix);
             }
         }
         catch (Exception ex)
@@ -65,31 +78,55 @@ public static class Screenshots
         Application.Current.Shutdown();
     }
 
+    private static async Task Card(Window card, string folder, string name)
+    {
+        card.WindowStartupLocation = WindowStartupLocation.Manual;
+        card.ShowActivated = false;
+        card.ShowInTaskbar = false;
+        (card.Left, card.Top) = (-32000, -32000);
+        card.Show();
+        (card.Left, card.Top) = (-32000, -32000);
+        await Save((FrameworkElement)card.Content, folder, name);
+        card.Close();
+    }
+
+    private static async Task Menu(Tray tray, string folder, string name)
+    {
+        var menu = tray.BuildMenu();
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.AbsolutePoint;
+        (menu.HorizontalOffset, menu.VerticalOffset) = (-32000, -32000);
+        menu.StaysOpen = true;
+        menu.IsOpen = true;
+        await Save(menu, folder, name);
+        menu.IsOpen = false;
+    }
+
     // feste Zeit für Animationen, dann warten, bis WPF fertig gezeichnet hat (die Funde-Seite braucht beim ersten Mal länger)
     private static async Task Settle()
     {
-        await Task.Delay(600);
-        await Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        await Task.Delay(500);
+        await Application.Current.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
     }
 
-    private static async Task Save(Window window, string folder, string name)
+    private static async Task Save(FrameworkElement root, string folder, string name)
     {
         await Settle();
-        if (window.Content is not FrameworkElement root) return;
-        window.UpdateLayout();
-        int w = (int)Math.Ceiling(root.ActualWidth), h = (int)Math.Ceiling(root.ActualHeight);
+        root.UpdateLayout();
+        // Karten haben einen Rand für den Schatten, der gehört ins Bild
+        var m = root.Margin;
+        int w = (int)Math.Ceiling(root.ActualWidth + m.Left + m.Right), h = (int)Math.Ceiling(root.ActualHeight + m.Top + m.Bottom);
+        var ground = (SolidColorBrush)Application.Current.FindResource("Bg0");
         var dv = new DrawingVisual();
         using (var dc = dv.RenderOpen())
         {
-            var bg = window.TryFindResource("ApplicationBackgroundBrush") as Brush ?? Brushes.Black;
-            dc.DrawRectangle(bg, null, new Rect(0, 0, w, h));
-            dc.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, new Rect(0, 0, w, h));
+            dc.DrawRectangle(ground, null, new Rect(0, 0, w, h));
+            dc.DrawRectangle(new VisualBrush(root) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, w, h), Stretch = Stretch.None }, null, new Rect(0, 0, w, h));
         }
         var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
         rtb.Render(dv);
         var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(rtb));
-        CheckContrast(root, folder, name, window.TryFindResource("ApplicationBackgroundBrush") as Brush ?? Brushes.Black);
+        CheckContrast(root, folder, name, ground);
         await using var fs = File.Create(Path.Combine(folder, name + ".png"));
         enc.Save(fs);
     }
@@ -101,7 +138,7 @@ public static class Screenshots
         void Walk(DependencyObject d)
         {
             if (d is UIElement { IsVisible: false }) return;
-            if (d is System.Windows.Controls.TextBlock { IsEnabled: true } tb && tb.Opacity > 0.9)
+            if (d is TextBlock { IsEnabled: true } tb && tb.Opacity > 0.9)
             {
                 var bg = Behind(tb, windowBg);
                 foreach (var (text, fg) in Texts(tb))
@@ -114,7 +151,7 @@ public static class Screenshots
         if (bad.Count > 0) File.AppendAllLines(Path.Combine(folder, "KONTRAST.txt"), bad.Distinct());
     }
 
-    private static IEnumerable<(string, Brush)> Texts(System.Windows.Controls.TextBlock tb) =>
+    private static IEnumerable<(string, Brush)> Texts(TextBlock tb) =>
         tb.Inlines.Count == 0 ? [(tb.Text, tb.Foreground)]
             : tb.Inlines.OfType<System.Windows.Documents.Run>().Select(r => (r.Text, r.Foreground));
 
@@ -126,7 +163,7 @@ public static class Screenshots
         {
             if (p is UIElement { Opacity: < 0.9 }) return null;
             // nur Border und Panel malen selbst; Control.Background malt erst der Border der Vorlage
-            var b = p switch { System.Windows.Controls.Border x => x.Background, System.Windows.Controls.Panel x => x.Background, _ => null };
+            var b = p switch { Border x => x.Background, Panel x => x.Background, _ => null };
             if (b is null) continue;
             if (b is not SolidColorBrush sb) return null;
             if (sb.Color.A > 0 && sb.Opacity > 0) layers.Add((sb.Color, sb.Color.A / 255.0 * sb.Opacity));
@@ -153,14 +190,4 @@ public static class Screenshots
         return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
-    private static T? FindChild<T>(DependencyObject root) where T : DependencyObject
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var c = VisualTreeHelper.GetChild(root, i);
-            if (c is T t) return t;
-            if (FindChild<T>(c) is { } x) return x;
-        }
-        return null;
-    }
 }

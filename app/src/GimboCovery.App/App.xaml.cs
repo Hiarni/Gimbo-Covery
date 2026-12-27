@@ -3,9 +3,9 @@ using System.Reflection;
 using System.Windows;
 using GimboCovery.App.Services;
 using GimboCovery.App.ViewModels;
+using GimboCovery.App.Views;
 using GimboCovery.Core.Settings;
 using GimboCovery.Core.Util;
-using ThemeMode = GimboCovery.Core.Settings.ThemeMode;
 
 namespace GimboCovery.App;
 
@@ -22,7 +22,12 @@ public partial class App : Application
     public static Version Version { get; } = AppUpdate.Norm(Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 1, 0));
     public static string VersionText => Version.ToString(3);
 
-    private bool _skipSave;
+    /// <summary>Für jedes eigene Fenster: Zahlen und Daten in der gewählten Sprache.</summary>
+    public static System.Windows.Markup.XmlLanguage Lang => System.Windows.Markup.XmlLanguage.GetLanguage(L.Culture.IetfLanguageTag);
+
+    private MainWindow _window = null!;
+    private Tray? _tray;
+    private bool _skipSave, _toldTray;
     private SingleInstance? _single;
     private readonly System.Windows.Threading.DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromHours(1) };
 
@@ -33,8 +38,15 @@ public partial class App : Application
         DispatcherUnhandledException += (_, ex) =>
         {
             ex.Handled = true;
-            Vm?.Show(L.T("Unerwarteter Fehler: ", "Unexpected error: ") + ex.Exception.Message, Wpf.Ui.Controls.InfoBarSeverity.Error);
-            if (Vm is null) System.Windows.MessageBox.Show(ex.Exception.Message, "Gimbo Covery");
+            if (_window is not null)
+            {
+                Vm.Show(L.T("Unerwarteter Fehler: ", "Unexpected error: ") + ex.Exception.Message, Tone.Error);
+                return;
+            }
+            // schon beim Start: ohne Fenster bliebe das Programm unsichtbar laufen
+            System.Windows.MessageBox.Show(ex.Exception.Message, "Gimbo Covery");
+            _skipSave = true;
+            Shutdown(1);
         };
         TaskScheduler.UnobservedTaskException += (_, ex) => ex.SetObserved();
         var args = e.Args;
@@ -55,14 +67,14 @@ public partial class App : Application
                 Shutdown();
                 return;
             }
-            _single.OnShow(() => Dispatcher.Invoke(ShowMainWindow));
+            _single.OnShow(() => Dispatcher.BeginInvoke(ShowMainWindow));
         }
 
         if (ScreenshotFolder is not null)
         {
             Directory.CreateDirectory(ScreenshotFolder);
             store = new SettingsStore(Path.Combine(Path.GetTempPath(), "gimbo-covery-shots-" + Guid.NewGuid().ToString("N")[..6]));
-            settings = new AppSettings { Language = Arg("--lang") == "en" ? UiLanguage.English : UiLanguage.German, Theme = Core.Settings.ThemeMode.Dark };
+            settings = new AppSettings { Language = Arg("--lang") == "en" ? UiLanguage.English : UiLanguage.German, Theme = Core.Settings.ThemeMode.Dark, Updates = UpdateMode.Notify };
             Demo = new DemoData();
         }
         else
@@ -72,7 +84,7 @@ public partial class App : Application
             if (Environment.ProcessPath is { } exe)
             {
                 AppUpdate.CleanupOld(exe);
-                Services.InstallInfo.RefreshVersion(exe, VersionText);
+                InstallInfo.RefreshVersion(exe, VersionText);
             }
         }
         L.Set(settings.Language);
@@ -80,27 +92,39 @@ public partial class App : Application
         Thread.CurrentThread.CurrentUICulture = L.Culture;
 
         Vm = new MainViewModel(store, settings);
-        var window = new MainWindow();
-        MainWindow = window;
-        Vm.Navigate += window.NavigateTo;
-        ThemeHelper.Apply(settings.Theme);
-        window.Loaded += (_, _) => ThemeHelper.Apply(Vm.Settings.Theme);
-
-        window.Show();
+        Theme.Apply(settings.Theme);
+        MainWindow = _window = new MainWindow(Vm);
+        _window.ExitRequested += Shutdown;
 
         if (Demo is not null)
         {
             _skipSave = true;
-            _ = Screenshots.RunAsync(window, ScreenshotFolder!);
+            _window.Show();
+            _ = Screenshots.RunAsync(_window, ScreenshotFolder!);
             return;
         }
-        _ = StartBackgroundAsync(settings);
+        _tray = new Tray(Vm, OpenPage, _window.Exit) { Visible = settings.ShowTrayIcon };
+        Vm.TrayChanged += () => _tray.Visible = settings.ShowTrayIcon;
+        Vm.Finished += OnFinished;
+        Vm.UpdateFound += note =>
+        {
+            if (settings.NotifyDone && settings.NotifyUpdate && !InFront) Toast.Show(note, ShowMainWindow);
+        };
+        _window.HiddenToTray += () =>
+        {
+            if (_toldTray) return;
+            _toldTray = true;
+            Toast.Show(new Note(L.T("Läuft im Infobereich weiter", "Keeps running in the notification area"), L.T("Ganz beenden: Rechtsklick auf das Symbol.", "To exit: right-click the icon."), Tone.Info, Wpf.Ui.Controls.SymbolRegular.Info24), ShowMainWindow);
+        };
+        // nach einem Update aus dem Infobereich dort bleiben
+        if (!args.Contains("--tray") || !settings.ShowTrayIcon) _window.Show();
+        _ = StartBackgroundAsync();
         // die Prüfung selbst achtet auf den Abstand von 6 Stunden
         _updateTimer.Tick += async (_, _) => await Vm.CheckUpdateAutoAsync();
         _updateTimer.Start();
     }
 
-    private static async Task StartBackgroundAsync(AppSettings settings)
+    private static async Task StartBackgroundAsync()
     {
         Vm.FindAdb();
         _ = Task.Run(Core.Android.Adb.RemoveOldDownload);
@@ -124,68 +148,59 @@ public partial class App : Application
         }
     }
 
-    public void ShowMainWindow()
+    private bool InFront => _window is { IsVisible: true, IsActive: true } && _window.WindowState != WindowState.Minimized;
+
+    private void OnFinished(Note note, bool tookLong)
     {
-        if (MainWindow is not { } w) return;
-        if (!w.IsVisible) w.Show();
-        if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
-        w.Activate();
-        w.Topmost = true;
-        w.Topmost = false;
-        w.Focus();
+        if (tookLong && Vm.PlaySound) System.Media.SystemSounds.Asterisk.Play();
+        if (Vm.NotifyDone && !InFront) Toast.Show(note, ShowMainWindow);
+    }
+
+    private void OpenPage(string? page)
+    {
+        ShowMainWindow();
+        if (page is not null) Vm.Page = page;
+    }
+
+    private void ShowMainWindow()
+    {
+        if (_window is null) return;
+        if (!_window.IsVisible) _window.Show();
+        if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
+        _window.Activate();
+        _window.Topmost = true;
+        _window.Topmost = false;
+        _window.Focus();
+    }
+
+    // Abmelden oder Herunterfahren nicht mit Rückfrage oder Infobereich aufhalten
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        if (_window is not null) _window.ReallyClose = true;
+        base.OnSessionEnding(e);
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
         _updateTimer.Stop();
+        Theme.Stop();
+        Toast.CloseAll();
+        _tray?.Dispose();
         _single?.Dispose();
         if (!_skipSave && Demo is null && Vm is not null) Vm.SaveSettings();
         base.OnExit(e);
     }
 
     /// <summary>Ohne <paramref name="saveSettings"/> bleibt eine bereitgelegte Sicherung unangetastet.</summary>
-    public static void Restart(bool saveSettings, bool afterUpdate = false)
+    public static void Restart(bool saveSettings)
     {
-        if (Current is App app) app._skipSave = !saveSettings;
+        var app = (App)Current;
+        app._skipSave = !saveSettings;
         if (saveSettings) Vm.SaveSettings();
         // Die neue Fassung wartet auf das Ende dieser (Einzelinstanz).
-        var args = "--nach-update";
+        var args = "--nach-update" + (app._window.IsVisible ? "" : " --tray");
         if (Environment.ProcessPath is { } exe) Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false });
-        Current.Shutdown();
-    }
-}
-
-public static class ThemeHelper
-{
-    public static void Apply(ThemeMode mode)
-    {
-        Controls.ThemeBrushes.Ensure();
-        // Beobachten geht erst nach Loaded; OnStartup ruft Apply dann noch einmal
-        var window = Application.Current?.MainWindow is { IsLoaded: true } w ? w : null;
-        Wpf.Ui.Appearance.ApplicationTheme theme;
-        if (mode == ThemeMode.System)
-        {
-            if (window is not null) Wpf.Ui.Appearance.SystemThemeWatcher.Watch(window);
-            theme = Wpf.Ui.Appearance.ApplicationThemeManager.GetSystemTheme() == Wpf.Ui.Appearance.SystemTheme.Dark
-                ? Wpf.Ui.Appearance.ApplicationTheme.Dark : Wpf.Ui.Appearance.ApplicationTheme.Light;
-        }
-        else
-        {
-            if (window is not null) Wpf.Ui.Appearance.SystemThemeWatcher.UnWatch(window);
-            theme = mode == ThemeMode.Light ? Wpf.Ui.Appearance.ApplicationTheme.Light : Wpf.Ui.Appearance.ApplicationTheme.Dark;
-        }
-        Apply(theme);
-    }
-
-    /// <summary>Im Bildschirmfoto-Modus fester Akzent, damit die Bilder auf jedem PC gleich aussehen.</summary>
-    public static void Apply(Wpf.Ui.Appearance.ApplicationTheme theme)
-    {
-        if (App.Demo is null)
-        {
-            Wpf.Ui.Appearance.ApplicationThemeManager.Apply(theme);
-            return;
-        }
-        Wpf.Ui.Appearance.ApplicationAccentColorManager.Apply(System.Windows.Media.Color.FromRgb(0x00, 0xB7, 0xC3), theme);
-        Wpf.Ui.Appearance.ApplicationThemeManager.Apply(theme, updateAccent: false);
+        app._window.ReallyClose = true;
+        app.Shutdown();
     }
 }

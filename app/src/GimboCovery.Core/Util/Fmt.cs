@@ -1,7 +1,14 @@
+using System.Globalization;
+
 namespace GimboCovery.Core.Util;
 
 public static class Fmt
 {
+    private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE"), En = CultureInfo.GetCultureInfo("en-GB");
+
+    /// <summary>„1.284“; de-AT trennt mit Leerzeichen, darum fest de-DE.</summary>
+    public static string Count(long n) => n.ToString("N0", L.German ? De : En);
+
     /// <summary>„1,4 GB“, „512 KB“, „37 Bytes“ (Zehnerpotenzen wie der Explorer bei Laufwerken).</summary>
     public static string Bytes(long b)
     {

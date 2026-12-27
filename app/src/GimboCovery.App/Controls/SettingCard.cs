@@ -1,12 +1,14 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Data;
 using Wpf.Ui.Controls;
 
 namespace GimboCovery.App.Controls;
 
+/// <summary>Eine Einstellung als Zeile in einer <see cref="SettingGroup"/>; Aussehen in App.xaml.</summary>
 public sealed class SettingCard : ContentControl
 {
-
     public static readonly DependencyProperty HeaderProperty =
         DependencyProperty.Register(nameof(Header), typeof(string), typeof(SettingCard), new PropertyMetadata(""));
 
@@ -16,12 +18,21 @@ public sealed class SettingCard : ContentControl
     public static readonly DependencyProperty IconProperty =
         DependencyProperty.Register(nameof(Icon), typeof(SymbolRegular), typeof(SettingCard), new PropertyMetadata(SymbolRegular.Empty));
 
-    public static readonly DependencyProperty ToneProperty =
-        DependencyProperty.Register(nameof(Tone), typeof(UiTone), typeof(SettingCard),
-            new PropertyMetadata(UiTone.Neutral, (d, _) => ((SettingCard)d).UpdateIconColor()));
-
     public static readonly DependencyProperty WideProperty =
         DependencyProperty.Register(nameof(Wide), typeof(bool), typeof(SettingCard), new PropertyMetadata(false));
+
+    public static readonly DependencyProperty SubProperty =
+        DependencyProperty.Register(nameof(Sub), typeof(bool), typeof(SettingCard), new PropertyMetadata(false));
+
+    /// <summary>Bildschirmleser: Schalter und Auswahl tragen den Titel der Zeile als Namen, sonst hieße es nur „Umschalter, an“.</summary>
+    protected override void OnContentChanged(object oldContent, object newContent)
+    {
+        base.OnContentChanged(oldContent, newContent);
+        // nur Schalter und Auswahl: ein Knopf („Zurücksetzen“) hat seinen eigenen Text als Namen
+        if (newContent is System.Windows.Controls.Primitives.ToggleButton or ComboBox && newContent is FrameworkElement fe
+            && string.IsNullOrEmpty(AutomationProperties.GetName(fe)))
+            fe.SetBinding(AutomationProperties.NameProperty, new Binding(nameof(Header)) { Source = this });
+    }
 
     public string Header
     {
@@ -41,47 +52,14 @@ public sealed class SettingCard : ContentControl
         set => SetValue(IconProperty, value);
     }
 
-    /// <summary>Symbolfarbe; Neutral ist grau wie die Beschreibung, eine Farbe nur, wenn das Symbol einen Zustand zeigt.</summary>
-    public UiTone Tone
-    {
-        get => (UiTone)GetValue(ToneProperty);
-        set => SetValue(ToneProperty, value);
-    }
-
-    private FrameworkElement? _icon;
-
-    public override void OnApplyTemplate()
-    {
-        base.OnApplyTemplate();
-        _icon = GetTemplateChild("Sym") as FrameworkElement;
-        UpdateIconColor();
-    }
-
-    private void UpdateIconColor() =>
-        _icon?.SetResourceReference(IconElement.ForegroundProperty,
-            Tone == UiTone.Neutral ? "TextFillColorSecondaryBrush" : UiTheme.Key(Tone));
-
+    /// <summary>Inhalt unter dem Text statt rechts daneben (für breite Auswahlen).</summary>
     public bool Wide
     {
         get => (bool)GetValue(WideProperty);
         set => SetValue(WideProperty, value);
     }
 
-    /// <summary>In einer <see cref="SettingGroup"/>: Zeile statt eigener Karte.</summary>
-    public static readonly DependencyProperty GroupedProperty =
-        SettingGroup.GroupedProperty.AddOwner(typeof(SettingCard),
-            new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
-
-    public bool Grouped
-    {
-        get => (bool)GetValue(GroupedProperty);
-        set => SetValue(GroupedProperty, value);
-    }
-
-    /// <summary>Unterpunkt der Einstellung darüber: eingerückt, ohne Symbol.</summary>
-    public static readonly DependencyProperty SubProperty =
-        DependencyProperty.Register(nameof(Sub), typeof(bool), typeof(SettingCard), new PropertyMetadata(false));
-
+    /// <summary>Hängt von der Zeile darüber ab: eingerückt, ohne Symbol.</summary>
     public bool Sub
     {
         get => (bool)GetValue(SubProperty);
