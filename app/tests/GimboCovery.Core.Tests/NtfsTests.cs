@@ -210,6 +210,24 @@ public class NtfsTests
         }
     }
 
+    [Theory]
+    [InlineData(0x9000001Au, Chance.Partial)]
+    [InlineData(0x9000601Au, Chance.Partial)]
+    [InlineData(0u, Chance.Good)] // echte Sparse-Datei: Löcher sind Nullen
+    public void PartlyDownloadedCloudFileIsPartial(uint tag, Chance expected)
+    {
+        var img = BuildImage();
+        void Put(int index, byte[] rec) => rec.CopyTo(img, MftLcn * Cluster + index * Rec);
+        var root = 5 | 5L << 48;
+        var data = NonResData([(40, 2)], 4 * Cluster);
+        new byte[] { 0x11, 2, 40, 0x01, 2, 0, 0 }.CopyTo(data, 64); // 2 Cluster echt, 2 als Loch
+        var reparse = Resident(0xC0, [.. BitConverter.GetBytes(tag), 0, 0, 0, 0]);
+        Put(37, Record(0, 1, 0, FileName(root, 37, "wolke.jpg"), data, reparse));
+        var f = Assert.Single(ScanAll(new MemoryDevice(img)), x => x.Name == "wolke.jpg");
+        Assert.Equal(expected, f.Chance);
+        Assert.Equal(expected == Chance.Partial, f.Note.Length > 0);
+    }
+
     [Fact]
     public void ScatteredFileIsJoinedFromItsRecords()
     {

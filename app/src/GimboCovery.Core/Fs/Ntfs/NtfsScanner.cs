@@ -9,7 +9,7 @@ namespace GimboCovery.Core.Fs.Ntfs;
 /// <summary>Gelöschte Dateien auf NTFS: $MFT-Datensätze mit gelöschtem In-Use-Flag.</summary>
 public static class NtfsScanner
 {
-    private const uint AttrStandardInfo = 0x10, AttrAttributeList = 0x20, AttrFileName = 0x30, AttrData = 0x80, AttrEnd = 0xFFFFFFFF;
+    private const uint AttrStandardInfo = 0x10, AttrAttributeList = 0x20, AttrFileName = 0x30, AttrData = 0x80, AttrReparse = 0xC0, AttrEnd = 0xFFFFFFFF;
     private const long RootIndex = 5, BitmapIndex = 6, FirstUserIndex = 24;
     private const int Block = 1024;
 
@@ -69,6 +69,7 @@ public static class NtfsScanner
         // beim Löschen zählt NTFS die Sequenz hoch; andere Nummer = Rest einer früheren Datei auf demselben Platz
         var own = parts.Where(p => p.BaseSeq == r.Seq || p.BaseSeq == (ushort)(r.Seq - 1)).ToList();
         if (r.Name is null && own.Find(p => p.Name is not null) is { } n) (r.Name, r.ParentRef) = (n.Name, n.ParentRef);
+        r.Cloud |= own.Exists(p => p.Cloud);
         if (r.Resident is not null) return;
         foreach (var p in own.Where(p => p.HasData).OrderBy(p => p.StartVcn))
         {
@@ -133,6 +134,7 @@ public static class NtfsScanner
                 chance = Chance.Poor;
                 note = L.T("Inhalt liegt nicht auf dem Laufwerk", "content is not on the drive");
             }
+            else if (r.Cloud && r.Runs.Exists(x => x.Lcn < 0)) note = L.T("nur teilweise auf dem Laufwerk", "only partly on the drive");
         }
         return new FoundFile
         {
@@ -156,7 +158,11 @@ public static class NtfsScanner
         {
             for (long c = 0; c < len && have < need; c++, have++)
             {
-                if (lcn < 0) continue;
+                if (lcn < 0)
+                {
+                    if (r.Cloud) used++; // noch nicht heruntergeladen; sonst eine echte Sparse-Datei, deren Löcher Nullen sind
+                    continue;
+                }
                 long k = lcn + c;
                 if (k >= v.TotalClusters || bitmap is null || (k >> 3) >= bitmap.Length || Used(bitmap, k)) used++;
             }
@@ -197,7 +203,7 @@ public static class NtfsScanner
 
     internal sealed class Rec
     {
-        public bool InUse, IsDir, HasData, Compressed, Encrypted;
+        public bool InUse, IsDir, HasData, Compressed, Encrypted, Cloud;
         public ushort Seq, BaseSeq;
         public long BaseRef, ParentRef, Modified, Size, StartVcn;
         public string? Name;
@@ -262,6 +268,10 @@ public static class NtfsScanner
                         r.NameSpace = ns;
                         r.ParentRef = BinaryPrimitives.ReadInt64LittleEndian(val);
                     }
+                    break;
+                case AttrReparse when val.Length >= 4:
+                    // IO_REPARSE_TAG_CLOUD bis CLOUD_F: Platzhalter von OneDrive und anderen Cloud-Ordnern
+                    r.Cloud = (BinaryPrimitives.ReadUInt32LittleEndian(val) & 0xFFFF0FFF) == 0x9000001A;
                     break;
                 case AttrData when nameLen == 0:
                     r.HasData = true;
