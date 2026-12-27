@@ -25,10 +25,12 @@ public static class Adb
     /// <summary>Bis 1.2.1 lag adb im Benutzerprofil.</summary>
     public static void RemoveOldDownload()
     {
-        var old = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GimboCovery", "platform-tools");
+        var own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GimboCovery");
+        var old = Path.Combine(own, "platform-tools");
         try
         {
-            if (Directory.Exists(old)) Directory.Delete(old, true);
+            // mit Adminrechten nie einer Verknüpfung im Benutzerprofil folgen
+            if (Directory.Exists(old) && new DirectoryInfo(own).LinkTarget is null) Directory.Delete(old, true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -48,18 +50,11 @@ public static class Adb
                 long total = r.Content.Headers.ContentLength ?? 0;
                 await using var src = await r.Content.ReadAsStreamAsync(ct);
                 await using var dst = File.Create(zip);
-                var buf = new byte[1 << 16];
-                long done = 0;
-                int n;
-                while ((n = await src.ReadAsync(buf, ct)) > 0)
-                {
-                    await dst.WriteAsync(buf.AsMemory(0, n), ct);
-                    done += n;
-                    if (total > 0) p?.Report((double)done / total);
-                }
+                await Download.CopyAsync(src, dst, done => { if (total > 0) p?.Report((double)done / total); }, ct);
             }
             if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
             ZipFile.ExtractToDirectory(zip, tmp);
+            StopServer(); // sonst ist die alte adb.exe gesperrt
             var target = Path.Combine(Home, "platform-tools");
             if (Directory.Exists(target)) Directory.Delete(target, true);
             Directory.Move(Path.Combine(tmp, "platform-tools"), target);
@@ -74,14 +69,40 @@ public static class Adb
     }
 
     private static bool _serverUp;
+    /// <summary>adb, dessen Server diese App gestartet hat; einen schon laufenden (Android Studio) lässt sie in Ruhe.</summary>
+    private static string? _ownServer;
 
     /// <summary>Server ohne umgeleitete Ausgabe starten: erbt er die Pipes, wartet jeder spätere Aufruf vergeblich auf ihr Ende.</summary>
     private static void EnsureServer(string adb)
     {
-        if (_serverUp) return;
+        bool up = Listening();
+        if (_serverUp && up) return;
+        if (!up) _ownServer = adb;
         using var p = Process.Start(new ProcessStartInfo(adb, "start-server") { UseShellExecute = false, CreateNoWindow = true })!;
-        if (!p.WaitForExit(30_000)) Kill(p);
-        _serverUp = true;
+        if (p.WaitForExit(30_000)) _serverUp = p.ExitCode == 0;
+        else Kill(p);
+    }
+
+    private static bool Listening()
+    {
+        try { return System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == 5037); }
+        catch (System.Net.NetworkInformation.NetworkInformationException) { return true; }
+    }
+
+    /// <summary>Beim Beenden: der Server liefe sonst mit Adminrechten weiter und sperrte seinen Ordner.</summary>
+    public static void StopServer()
+    {
+        _serverUp = false;
+        if (_ownServer is not { } adb) return;
+        _ownServer = null;
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo(adb, "kill-server") { UseShellExecute = false, CreateNoWindow = true })!;
+            if (!p.WaitForExit(3000)) Kill(p);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+        }
     }
 
     /// <summary>stdout und stderr gleichzeitig lesen, damit kein voller Puffer adb blockiert.</summary>
@@ -108,9 +129,14 @@ public static class Adb
                 Kill(p);
                 throw new TimeoutException(L.T("Das Handy antwortet nicht.", "The phone does not respond."));
             }
-            p.WaitForExit();
         }
         ct.ThrowIfCancellationRequested();
+        // endet der Server genau jetzt, startet dieser Aufruf ihn neu und der erbt die Ausgabe: ihr Ende käme nie
+        if (!Task.WaitAll([o, e], 5000, ct))
+        {
+            _serverUp = false;
+            throw new TimeoutException(L.T("Die Verbindung zum Handy wurde neu gestartet. Bitte noch einmal versuchen.", "The connection to the phone was restarted. Please try again."));
+        }
         return (p.ExitCode, o.Result, e.Result);
     }
 
@@ -159,15 +185,22 @@ public static class Adb
         ctx.Report(0, L.T("Durchsucht das Handy", "Searching the phone"));
         var r = Run(adb, ["-s", serial, "shell", FindCommand], TimeSpan.FromMinutes(10), ctx.Token);
         foreach (var f in ParseFind(r.Out, path => () => OpenFile(adb, serial, path))) ctx.Add(f);
+        if (!IsWhole(r.Out))
+            throw new IOException(L.T("Die Verbindung zum Handy ist abgerissen, die Suche ist unvollständig. ", "The connection to the phone was lost; the search is incomplete. ") + r.Err.Trim());
         ctx.Report(1, L.T("Fertig", "Done"));
     }
 
     // toybox find: /sdcard/ mit Schrägstrich, damit der Verweis aufgelöst wird; /storage/XXXX-XXXX ist die SD-Karte
+    private const string EndMark = "GIMBO-ENDE";
+
+    /// <summary>find meldet über den Rückgabewert auch gesperrte Ordner; nur die Marke am Ende zeigt, ob das Handy bis zuletzt da war.</summary>
+    internal static bool IsWhole(string output) => output.TrimEnd().EndsWith(EndMark, StringComparison.Ordinal);
+
     internal const string FindCommand =
         "find /sdcard/ /storage/????-????/ -type f \\( -name '.trashed-*'"
         + " -o -ipath '*/.trash*/*' -o -ipath '*/.recycle*/*' -o -ipath '*/.gallery2/recycle/*' -o -ipath '*/.filemanagerrecycler/*'"
         + " -o -ipath '*/dcim/.thumbnails/*' -o -path '*/WhatsApp/Media/*' -o -path '*/WhatsApp Business/Media/*' -o -path '*/Telegram/*' \\)"
-        + " ! -name '.nomedia' -exec stat -c '%s|%Y|%n' {} + 2>/dev/null";
+        + " ! -name '.nomedia' -exec stat -c '%s|%Y|%n' {} + 2>/dev/null; echo " + EndMark;
 
     /// <summary>Zeilen „Größe|Unixzeit|Pfad“ in Funde; der Pfad darf Leerzeichen und „|“ enthalten.</summary>
     internal static List<FoundFile> ParseFind(string output, Func<string, Func<Stream>> open)

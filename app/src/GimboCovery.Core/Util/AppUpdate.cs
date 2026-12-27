@@ -129,15 +129,7 @@ public static partial class AppUpdate
                 var total = resp.Content.Headers.ContentLength ?? -1;
                 await using var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
                 await using var dst = File.Create(download);
-                var buf = new byte[81920];
-                long got = 0;
-                int n;
-                while ((n = await src.ReadAsync(buf, ct).ConfigureAwait(false)) > 0)
-                {
-                    await dst.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
-                    got += n;
-                    if (total > 0) progress?.Report(0.9 * got / total);
-                }
+                await Download.CopyAsync(src, dst, got => { if (total > 0) progress?.Report(0.9 * got / total); }, ct).ConfigureAwait(false);
             }
             // ohne Prüfsumme von GitHub kein Update: lieber gar nicht als eine unbekannte Datei
             if (release.Sha256 is not { Length: 64 } expected)

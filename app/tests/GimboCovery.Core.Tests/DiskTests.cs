@@ -164,6 +164,48 @@ public sealed class DiskTests : IDisposable
     }
 
     [Fact]
+    public void SettingsAreNotWrittenThroughALink()
+    {
+        var outside = Directory.CreateDirectory(Path.Combine(_dir, "fremd")).FullName;
+        var link = Path.Combine(_dir, "GimboCovery");
+        Run("cmd.exe", "/c", "mklink", "/J", link, outside);
+        File.WriteAllText(Path.Combine(outside, "settings.wiederherstellen.json"), "{}");
+        var store = new Settings.SettingsStore(link);
+        Assert.NotNull(store.Load());
+        Assert.False(store.TrySave(new Settings.AppSettings()));
+        Assert.NotEmpty(store.LastSaveError!);
+        Assert.Equal(["settings.wiederherstellen.json"], Directory.GetFiles(outside).Select(Path.GetFileName));
+    }
+
+    private sealed class StallingStream : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            if (Position > 0) await Task.Delay(Timeout.Infinite, ct);
+            Position = 10;
+            return 10;
+        }
+    }
+
+    [Fact]
+    public async Task SilentConnectionEndsTheDownload()
+    {
+        var dst = new MemoryStream();
+        var copy = Util.Download.CopyAsync(new StallingStream(), dst, null, default, TimeSpan.FromMilliseconds(200));
+        await Assert.ThrowsAsync<IOException>(() => copy.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal(10, dst.Length);
+        using var cts = new CancellationTokenSource(100);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Util.Download.CopyAsync(new StallingStream(), dst, null, cts.Token));
+    }
+
+    [Theory]
+    [InlineData("12|1700000000|/sdcard/a.jpg\nGIMBO-ENDE\r\n", true)]
+    [InlineData("GIMBO-ENDE\n", true)]
+    [InlineData("12|1700000000|/sdcard/a.jpg\n", false)]
+    [InlineData("", false)]
+    public void BrokenPhoneConnectionIsNoticed(string output, bool whole) => Assert.Equal(whole, Android.Adb.IsWhole(output));
+
+    [Fact]
     public void ShadowCopyWithoutUsersFolderIsSearchedWhole()
     {
         var old = Directory.CreateDirectory(Path.Combine(_dir, "alt", "Fotos")).FullName;

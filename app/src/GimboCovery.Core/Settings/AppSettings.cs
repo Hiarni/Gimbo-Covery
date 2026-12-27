@@ -91,9 +91,12 @@ public sealed class SettingsStore
         Directory.CreateDirectory(Folder);
     }
 
+    /// <summary>Eine Verknüpfung statt des Ordners lenkte das Schreiben mit Adminrechten an einen fremden Ort.</summary>
+    private bool Redirected => new DirectoryInfo(Folder).LinkTarget is not null;
+
     public AppSettings Load()
     {
-        ApplyPendingRestore();
+        if (!Redirected) ApplyPendingRestore();
         foreach (var file in new[] { SettingsFile, SettingsFile + ".bak" })
         {
             try
@@ -116,6 +119,7 @@ public sealed class SettingsStore
     {
         try
         {
+            if (Redirected) throw new IOException(L.T("Der Ordner ist eine Verknüpfung: ", "The folder is a link: ") + Folder);
             var tmp = SettingsFile + ".tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(s, Json));
             if (File.Exists(SettingsFile)) File.Copy(SettingsFile, SettingsFile + ".bak", overwrite: true);
@@ -149,6 +153,7 @@ public sealed class SettingsStore
         }
         if (s is null)
             throw new InvalidDataException(L.T("Die Datei ist keine Sicherung der Einstellungen von Gimbo Covery.", "The file is not a backup of Gimbo Covery's settings."));
+        if (Redirected) throw new IOException(L.T("Der Ordner ist eine Verknüpfung: ", "The folder is a link: ") + Folder);
         File.WriteAllText(PendingRestoreFile, text);
     }
 
