@@ -284,6 +284,11 @@ public sealed partial class MainViewModel : ObservableObject
         {
             // bleibt offen für Vorschau und Retten; ClearResults schließt es. Erst öffnen: gelingt es nicht, bleiben die alten Funde
             var dev = await Task.Run(src.Open);
+            if (ctx.Token.IsCancellationRequested)
+            {
+                dev.Dispose();
+                ctx.Token.ThrowIfCancellationRequested();
+            }
             ClearResults();
             _resultsDev = dev;
             ResultsTitle = title;

@@ -287,13 +287,13 @@ public sealed partial class MainViewModel
             var result = await Task.Run(() => Recoverer.Save(list, target,
                 new Progress<(int Done, int Total, string Name)>(p => job.Update((double)p.Done / Math.Max(1, p.Total), L.T($"{Fmt.Count(p.Done)} von {Fmt.Count(p.Total)}", $"{Fmt.Count(p.Done)} of {Fmt.Count(p.Total)}"), p.Name)), cts.Token));
             LastTargetFolder = target;
-            _recovered = true;
+            _recovered |= result.Saved > 0 && result.Failed == 0;
             bool clean = result.Failed == 0 && result.Damaged == 0;
             Show(result.Failed == 0 && result.Damaged > 0
                     ? L.T($"{Fmt.Count(result.Saved)} gerettet, {Fmt.Count(result.Damaged)} davon beschädigt: {result.Errors.FirstOrDefault()}", $"{Fmt.Count(result.Saved)} recovered, {Fmt.Count(result.Damaged)} of them damaged: {result.Errors.FirstOrDefault()}")
                     : result.Failed == 0
                     ? L.T($"{Fmt.Count(result.Saved)} Dateien gerettet ({Fmt.Bytes(result.Bytes)}).", $"{Fmt.Count(result.Saved)} files recovered ({Fmt.Bytes(result.Bytes)}).")
-                    : L.T($"{Fmt.Count(result.Saved)} gerettet, {Fmt.Count(result.Failed)} nicht: {result.Errors.FirstOrDefault()}", $"{Fmt.Count(result.Saved)} recovered, {Fmt.Count(result.Failed)} failed: {result.Errors.FirstOrDefault()}"),
+                    : L.T($"{Fmt.Count(result.Saved)} gerettet, {Fmt.Count(result.Failed)} nicht{(result.Damaged > 0 ? $", {Fmt.Count(result.Damaged)} beschädigt" : "")}: {result.Errors.FirstOrDefault()}", $"{Fmt.Count(result.Saved)} recovered, {Fmt.Count(result.Failed)} failed{(result.Damaged > 0 ? $", {Fmt.Count(result.Damaged)} damaged" : "")}: {result.Errors.FirstOrDefault()}"),
                  clean ? Tone.Ok : Tone.Warn);
             Finish(job, L.T("Gerettet", "Recovered"), L.T($"{Fmt.Count(result.Saved)} Dateien ({Fmt.Bytes(result.Bytes)}) liegen im Zielordner", $"{Fmt.Count(result.Saved)} files ({Fmt.Bytes(result.Bytes)}) are in the target folder")
                     + (result.Failed == 0 ? "" : L.T($", {Fmt.Count(result.Failed)} gingen nicht", $", {Fmt.Count(result.Failed)} failed"))

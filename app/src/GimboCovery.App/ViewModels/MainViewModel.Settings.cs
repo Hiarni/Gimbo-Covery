@@ -191,6 +191,10 @@ public sealed partial class MainViewModel
             var r = await AppUpdate.CheckAsync(http);
             _release = r is not null && r.Version > AppUpdate.Norm(App.Version) ? r : null;
             UpdateReady = _release is not null;
+            // bleibt true, wenn auf eine gefundene Version eine noch neuere folgt
+            OnPropertyChanged(nameof(UpdateNewsTitle));
+            OnPropertyChanged(nameof(UpdateNews));
+            OnPropertyChanged(nameof(HasUpdateNews));
             UpdateText = _release is null ? L.T("Aktuell.", "Up to date.") : L.T($"Version {_release.VersionText} ist da.", $"Version {_release.VersionText} is available.");
             if (_release is null || Settings.Updates == UpdateMode.Automatic) return;
             Show(UpdateText + L.T(" Einstellungen → Update.", " Settings → Update."));
