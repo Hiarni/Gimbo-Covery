@@ -134,10 +134,10 @@ public static partial class Carver
             : t.Make.StartsWith("SONY", StringComparison.OrdinalIgnoreCase) ? "arw"
             : t.Make.StartsWith("OLYMPUS", StringComparison.OrdinalIgnoreCase) ? "orf"
             : "tif";
-        return at + t.End <= s.Length ? new Hit(t.End, ext, t.Whole, t.Modified) : Cut(s, at, ext, t.Modified);
+        return at + t.End <= s.Length ? new Hit(t.End, ext, t.Whole, t.Modified, Proven: t.Whole ? 8 : 0, Parts: t.Parts) : Cut(s, at, ext, t.Modified);
     }
 
-    private sealed record TiffInfo(long End, string Make, bool Dng, DateTime? Modified, bool Whole);
+    private sealed record TiffInfo(long End, string Make, bool Dng, DateTime? Modified, bool Whole, HashSet<long> Parts);
 
     private static readonly int[] TiffTypeSize = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4];
 
@@ -153,6 +153,7 @@ public static partial class Carver
         DateTime? original = null, changed = null;
         var todo = new Queue<long>([first]);
         var seen = new HashSet<long>();
+        var parts = new HashSet<long>();
         // mehrseitige Scans haben je Seite ein IFD
         while (todo.Count > 0 && seen.Count < 10_000)
         {
@@ -180,7 +181,11 @@ public static partial class Carver
                     case 324: (tiles, tileN, tileType) = (value, (int)Math.Min(n, 1 << 20), type); break;
                     case 325: (tileCounts, tileCountType) = (value, type); break;
                     case 513: thumb = value; break;
-                    case 514 when thumb >= 0: end = Math.Max(end, s.U32(t + thumb, le) + TiffValue(s, e + 8, type, le)); break;
+                    case 514 when thumb >= 0:
+                        long preview = s.U32(t + thumb, le);
+                        parts.Add(preview);
+                        end = Math.Max(end, preview + TiffValue(s, e + 8, type, le));
+                        break;
                     case 330 or 34665 or 34853 or 40965:
                         for (long k = 0; k < Math.Min(n, 32); k++)
                             todo.Enqueue(TiffValue(s, t + value + k * 4, 4, le));
@@ -191,18 +196,18 @@ public static partial class Carver
                     case 306: changed = Date(Text(s, t + value, size)); break;
                 }
             }
-            end = Math.Max(end, Pairs(s, t, strips, stripN, stripType, stripCounts, countType, le));
-            end = Math.Max(end, Pairs(s, t, tiles, tileN, tileType, tileCounts, tileCountType, le));
+            end = Math.Max(end, Pairs(s, t, strips, stripN, stripType, stripCounts, countType, le, parts));
+            end = Math.Max(end, Pairs(s, t, tiles, tileN, tileType, tileCounts, tileCountType, le, parts));
             long nextIfd = s.U32(t + ifd + 2 + count * 12L, le);
             if (nextIfd != 0) todo.Enqueue(nextIfd);
         }
-        return end > limit - t ? null : new TiffInfo(end, make, dng, original ?? changed, todo.Count == 0);
+        return end > limit - t ? null : new TiffInfo(end, make, dng, original ?? changed, todo.Count == 0, parts);
     }
 
     private static long TiffValue(Src s, long p, int type, bool le) => type == 3 ? s.U16(p, le) : s.U32(p, le);
 
     /// <summary>Ende der Streifen bzw. Kacheln: größtes Offset + Länge.</summary>
-    private static long Pairs(Src s, long t, long offsets, int n, int type, long counts, int countType, bool le)
+    private static long Pairs(Src s, long t, long offsets, int n, int type, long counts, int countType, bool le, HashSet<long> parts)
     {
         if (offsets < 0 || counts < 0) return 0;
         long end = 0;
@@ -210,7 +215,11 @@ public static partial class Carver
         // Tabellen nacheinander lesen: im Wechsel lüde jeder Streifen den Puffer zweimal neu
         // (ein einzelner Wert steht direkt im Eintrag, offsets/counts zeigen dann schon auf ihn)
         var off = new long[n];
-        for (int i = 0; i < n; i++) off[i] = TiffValue(s, t + offsets + (long)i * w, type, le);
+        for (int i = 0; i < n; i++)
+        {
+            off[i] = TiffValue(s, t + offsets + (long)i * w, type, le);
+            if ((t + off[i]) % 512 == 0) parts.Add(off[i]); // nur dort sucht die Tiefensuche
+        }
         for (int i = 0; i < n; i++) end = Math.Max(end, off[i] + TiffValue(s, t + counts + (long)i * cw, countType, le));
         return end;
     }

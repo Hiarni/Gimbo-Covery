@@ -7,9 +7,9 @@ namespace GimboCovery.Core.Carve;
 
 /// <summary>
 /// Size ab Dateianfang; Complete = Struktur bis zum Ende stimmig. Proven = so weit ist sie wirklich belegt (sonst alles, bei Unvollständigem nichts),
-/// dahinter steht nur eine Längenangabe. Open = Ende unbekannt, Size ist die Obergrenze.
+/// dahinter steht nur eine Längenangabe. Open = Ende unbekannt, Size ist die Obergrenze. Parts = Stellen, an denen eigene Bilder der Datei beginnen.
 /// </summary>
-internal sealed record Hit(long Size, string Ext, bool Complete, DateTime? Modified = null, long? Proven = null, bool Open = false)
+internal sealed record Hit(long Size, string Ext, bool Complete, DateTime? Modified = null, long? Proven = null, bool Open = false, HashSet<long>? Parts = null)
 {
     public long Skip => Proven ?? (Complete ? Size : 0);
 }
@@ -49,6 +49,7 @@ public static partial class Carver
                         var probe = Match(buf.AsSpan(i, Math.Min(Head, got - i)));
                         if (probe is null) continue;
                         long at = pos + i;
+                        if (waiting.Exists(w => w.Hit.Parts?.Contains(at - w.At) == true)) continue;
                         var hit = probe(src, at);
                         if (hit is null || hit.Size < MinSize(hit.Ext)) continue;
                         reached = at;
@@ -66,7 +67,7 @@ public static partial class Carver
                         i = (int)(after - pos) - 512;
                     }
                     // hinter einer Datei ohne bekanntes Ende nur noch leerer Platz: dort hört sie auf
-                    if (next != pos + len || !waiting.Exists(w => w.Hit.Open) || buf.AsSpan(0, Math.Min(len, got)).ContainsAnyExcept((byte)0)) zeros = -1;
+                    if (next != pos + len || !waiting.Exists(w => w.Hit.Open) || !Blank(buf.AsSpan(0, Math.Min(len, got)))) zeros = -1;
                     else
                     {
                         if (zeros < 0) zeros = pos;
@@ -110,6 +111,9 @@ public static partial class Carver
     }
 
     private const long EmptyRun = 64L << 20;
+
+    /// <summary>Leerer Platz: Nullen, auf manchen Speicherkarten 0xFF.</summary>
+    private static bool Blank(ReadOnlySpan<byte> d) => !d.ContainsAnyExcept((byte)0) || !d.ContainsAnyExcept((byte)0xFF);
 
     /// <summary>Kennungen von zwei Bytes, die in gepackten Daten auch zufällig vorkommen.</summary>
     private static bool Weak(Probe p) => p == Bmp || p == Mp3;

@@ -391,13 +391,14 @@ public static partial class Carver
     private static Hit? Ts(Src s, long at)
     {
         int step = s[at] == 0x47 && s[at + 188] == 0x47 ? 188 : 192, sync = step == 188 ? 0 : 4;
-        long p = at, packets = 0;
+        long p = at, packets = 0, valid = 0;
         while (s.Has(p, step) && s[p + sync] == 0x47 && p - at < (64L << 30))
         {
+            if ((s[p + sync + 3] & 0x30) != 0) valid++; // 00 gibt es nicht; eine einfarbige Bildfläche hat es überall
             p += step;
             packets++;
         }
-        return packets < 50 ? null : new Hit(p - at, step == 188 ? "ts" : "mts", true);
+        return packets < 50 || valid * 2 < packets ? null : new Hit(p - at, step == 188 ? "ts" : "mts", true);
     }
 
     private static Hit? Midi(Src s, long at)

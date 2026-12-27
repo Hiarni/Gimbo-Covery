@@ -39,7 +39,7 @@ public static class Scanning
         if (root is null) return;
         ctx.Token.ThrowIfCancellationRequested();
         ctx.Report(0.8, L.T("Durchsucht den Papierkorb", "Searching the recycle bin"));
-        RecycleBin.Scan(root, ctx);
+        RecycleBin.Scan(root, Part(ctx, 0.8, 0.85));
         ctx.Token.ThrowIfCancellationRequested();
         ShadowScan.Scan(root, Part(ctx, 0.85, 1));
     }

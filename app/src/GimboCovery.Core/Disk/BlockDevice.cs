@@ -18,7 +18,14 @@ public abstract class BlockDevice : IDisposable
     public abstract long Length { get; }
 
     public virtual long BadBytes => Interlocked.Read(ref _bad);
-    protected internal void AddBad(long n) => Interlocked.Add(ref _bad, n);
+    protected internal void AddBad(long n)
+    {
+        Interlocked.Add(ref _bad, n);
+        BadHere += n;
+    }
+
+    /// <summary>Unlesbares, das dieser Thread gezählt hat: Vorschau und Retten lesen gleichzeitig vom selben Gerät.</summary>
+    [ThreadStatic] internal static long BadHere;
 
     /// <summary>Bricht Leseversuche auf defekten Flächen ab, die sonst Minuten dauern; der laufende Vorgang setzt es und nimmt es wieder zurück.</summary>
     public virtual CancellationToken Cancel { get; set; }
@@ -254,9 +261,9 @@ public sealed class ExtentStream : Stream
             if (_ext[i].Sparse) chunk[..n].Clear();
             else
             {
-                long bad = _dev.BadBytes;
+                long bad = BlockDevice.BadHere;
                 int got = _dev.ReadAt(_ext[i].Offset + inExt, chunk[..n]);
-                BadBytes += _dev.BadBytes - bad;
+                BadBytes += BlockDevice.BadHere - bad;
                 if (got < n) chunk[got..n].Clear();
             }
             done += n;

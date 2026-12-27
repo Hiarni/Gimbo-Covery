@@ -214,6 +214,10 @@ public class FatTests
         Assert.Equal(Chance.Unknown, found.Single(f => f.Name == "_WEI.JPG").Chance);
         Assert.Equal(Chance.Unknown, found.Single(f => f.Name == "_HNE.DAT").Chance);
         Assert.Equal(Jpg(1), ReadAll(found.Single(f => f.Name == "_NNEN.JPG")));
+        // der wahre Cluster ist heute belegt, auf dem anderen passenden liegt frei ein fremdes Foto
+        img.SetFat(high + 10, 0x0FFFFFFF);
+        found = ScanAll(new MemoryDevice(img.D), FatScanner.Scan);
+        Assert.Equal(Chance.Unknown, found.Single(f => f.Name == "_WEI.JPG").Chance);
     }
 
     [Fact]

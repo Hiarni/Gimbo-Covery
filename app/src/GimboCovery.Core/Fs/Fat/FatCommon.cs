@@ -37,10 +37,10 @@ internal static class FatCommon
         return busy == 0 ? Chance.Good : busy >= needed ? Chance.Poor : Chance.Partial;
     }
 
-    /// <summary>Beginnt so eine Datei mit dieser Endung? false auch bei Arten ohne feste Kennung.</summary>
-    public static bool Fits(string ext, ReadOnlySpan<byte> d)
+    /// <summary>Beginnt so eine Datei mit dieser Endung? null = Art ohne feste Kennung.</summary>
+    public static bool? Fits(string ext, ReadOnlySpan<byte> d)
     {
-        if (d.Length < 12) return false;
+        if (d.Length < 12) d = new byte[12];
         return ext switch
         {
             "jpg" or "jpeg" => d.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]),
@@ -60,7 +60,7 @@ internal static class FatCommon
             "rar" => d.StartsWith("Rar!"u8),
             "7z" => d.StartsWith("7z"u8),
             "exe" or "dll" => d.StartsWith("MZ"u8),
-            _ => false,
+            _ => null,
         };
     }
 

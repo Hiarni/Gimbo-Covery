@@ -146,12 +146,20 @@ public static unsafe class Drives
         {
             using var vol = Native.Query(real[..(end + 1)]);
             var on = vol.IsInvalid ? [] : Extents(vol).Disks;
-            return on.Length == 0 ? null : on.Any(disks.Contains);
+            if (on.Length == 0) return null;
+            // eingehängtes Abbild oder Speicherplatz: die Datei bzw. die Platten dahinter können die Quelle sein
+            return on.Any(disks.Contains) ? true : on.Any(IsVirtual) ? null : false;
         }
         const string unc = @"\\?\UNC\";
         if (Native.FinalPath(h) is { } net && net.StartsWith(unc, StringComparison.OrdinalIgnoreCase))
             return IsThisPc(net[unc.Length..].Split('\\')[0]) ? null : false;
         return null;
+    }
+
+    private static bool IsVirtual(int disk)
+    {
+        using var h = Native.Query(@"\\.\PhysicalDrive" + disk);
+        return h.IsInvalid || Describe(h).Bus is "" or "Virtuell" or "Virtual" or "Storage Spaces";
     }
 
     private static bool IsThisPc(string host)

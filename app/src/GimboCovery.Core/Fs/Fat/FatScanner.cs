@@ -77,19 +77,26 @@ public static class FatScanner
         // shortcut: bis 128 Leseversuche je Datei (reicht bis 256 GB bei 32-KB-Clustern), darüber gilt sie als unsicher
         if (g.Clusters >> 16 > 128) return false;
         string ext = Path.GetExtension(e.Name).TrimStart('.').ToLowerInvariant();
+        if (!e.Dir && FatCommon.Fits(ext, default) is null) return false;
         uint found = 0;
+        bool reused = false;
         for (uint c = e.Cluster; g.Valid(c); c += 0x10000)
         {
             ct.ThrowIfCancellationRequested();
-            if (g.Used(c)) continue;
+            if (g.Used(c))
+            {
+                reused = true;
+                continue;
+            }
             var d = vol.Read(g.Offset(c), 512);
-            if (e.Dir ? !LooksLikeFirstCluster(d) || ClusterOf(d) != c : !FatCommon.Fits(ext, d)) continue;
+            if (e.Dir ? !LooksLikeFirstCluster(d) || ClusterOf(d) != c : FatCommon.Fits(ext, d) != true) continue;
             if (found != 0) return false;
             found = c;
         }
         if (found == 0) return false;
         e = e with { Cluster = found };
-        return true;
+        // lag die Datei auf einem heute belegten Cluster, gehört der Fund zu einer anderen; ein Ordner nennt seinen Cluster selbst
+        return e.Dir || !reused;
     }
 
     private static uint ClusterOf(ReadOnlySpan<byte> e) => BinaryPrimitives.ReadUInt16LittleEndian(e[26..]) | ((uint)BinaryPrimitives.ReadUInt16LittleEndian(e[20..]) << 16);

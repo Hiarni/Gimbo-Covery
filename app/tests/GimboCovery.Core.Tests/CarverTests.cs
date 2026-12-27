@@ -278,6 +278,96 @@ public class CarverTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void OverwrittenArchivesRawsAndDatabasesDoNotHidePhotos()
+    {
+        var r = new Random(24);
+        var png = Png(r);
+        // altes RAR: Kopf, dann eine Datei mit 4 MB, davon ist nur der Anfang da
+        var rar = new List<byte>();
+        rar.AddRange("Rar!\x1A\x07\0"u8.ToArray());
+        rar.AddRange([0, 0, 0x73, 0, 0, 13, 0, 0, 0, 0, 0, 0, 0]);
+        rar.AddRange([0, 0, 0x74, 0, 0x80, 32, 0]); U32(rar, 4 << 20, true); rar.AddRange(new byte[21]);
+        rar.AddRange(Rnd(r, 3000));
+        var dng = Dng(r);
+        BinaryPrimitives.WriteUInt32LittleEndian(dng.AsSpan(10 + 24 + 8), 4 << 20); // Streifen mit 4 MB
+        var db = new byte[1024];
+        Sqlite(r).AsSpan(0, 1024).CopyTo(db);
+        BinaryPrimitives.WriteUInt32BigEndian(db.AsSpan(28), 1024); // 4 MB, Seiten hier leer
+        var parts = new List<(long, byte[])> { (0, [.. rar]), (1 << 20, png), (8 << 20, dng), (9 << 20, png), (16 << 20, db), (17 << 20, png) };
+        for (int k = 1; k <= 16; k++) parts.Add(((16 << 20) + 1023 * k / 16 * 4096, [13]));
+        var found = Scan(new SparseDevice(32 << 20, [.. parts]));
+        Assert.Equal(["rar", "png", "dng", "png", "db", "png"], found.OrderBy(f => f.Name.Split('_')[1]).Select(f => f.Extension));
+        Assert.All(found, f => Assert.Equal(f.Extension == "png" ? Chance.Good : Chance.Partial, f.Chance));
+    }
+
+    [Fact]
+    public void PreviewInsideARawFileIsNoOtherFile()
+    {
+        var r = new Random(25);
+        var jpg = Jpeg(r, 5000, withThumb: false);
+        var b = new List<byte>();
+        b.AddRange("II*\0"u8.ToArray());
+        U32(b, 8, true);
+        U16(b, 4, true);
+        Entry(b, 273, 4, 1, 8192);
+        Entry(b, 279, 4, 1, 20_000);
+        Entry(b, 513, 4, 1, 1024);
+        Entry(b, 514, 4, 1, jpg.Length);
+        U32(b, 0, true);
+        b.AddRange(new byte[1024 - b.Count]);
+        b.AddRange(jpg);
+        b.AddRange(new byte[8192 - b.Count]);
+        b.AddRange(Rnd(r, 20_000));
+        var f = Assert.Single(Scan(new SparseDevice(1 << 20, (4096, [.. b]))));
+        Assert.Equal((b.Count, Chance.Good), (f.Size, f.Chance));
+    }
+
+    [Fact]
+    public void GreyPictureIsNotAVideo()
+    {
+        var bmp = Bmp(new Random(26))[..54].Concat(Enumerable.Repeat((byte)0x47, 128 * 128 * 3)).ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(bmp.AsSpan(2), (uint)bmp.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(bmp.AsSpan(18), 128);
+        BinaryPrimitives.WriteUInt32LittleEndian(bmp.AsSpan(22), 128);
+        var f = Assert.Single(Scan(new SparseDevice(1 << 20, (0, bmp))));
+        Assert.Equal(("bmp", bmp.Length, Chance.Good), (f.Extension, f.Size, f.Chance));
+    }
+
+    [Fact]
+    public void PhotosInsideAPdfDoNotCutIt()
+    {
+        var r = new Random(27);
+        var b = new List<byte>();
+        b.AddRange("%PDF-1.7\n2 0 obj\n<<>>\nstream\n"u8.ToArray());
+        b.AddRange(Rnd(r, 60_000));
+        b.AddRange("\nendstream\nendobj\nxref\ntrailer\nstartxref\n9\n%%EOF\n"u8.ToArray());
+        var pdf = b.ToArray();
+        foreach (int i in new[] { 0, 188, 376 }) pdf[20 * 512 + i] = 0x47;
+        var f = Assert.Single(Scan(new SparseDevice(1 << 20, (4096, pdf))));
+        Assert.Equal((pdf.Length, Chance.Good), (f.Size, f.Chance));
+        // ein ganzes Bild darin: Vorschaubild oder Überschriebenes, darum bleibt die PDF ganz und das Bild kommt dazu
+        Jpeg(r, 5000, withThumb: false).CopyTo(pdf, 60 * 512);
+        var both = Scan(new SparseDevice(1 << 20, (4096, pdf)));
+        Assert.Equal(["jpg", "pdf"], both.Select(x => x.Extension).Order());
+        Assert.Equal((pdf.Length, Chance.Partial), both.Where(x => x.Extension == "pdf").Select(x => ((int)x.Size, x.Chance)).Single());
+    }
+
+    [Fact]
+    public void StreamedZipWithAHugeFirstEntryIsNotLost()
+    {
+        var r = new Random(28);
+        var b = new List<byte>();
+        b.AddRange("PK\x03\x04"u8.ToArray());
+        b.AddRange([20, 0, 8, 0, 8, 0]);
+        b.AddRange(new byte[16]);
+        U16(b, 5, true); U16(b, 0, true);
+        b.AddRange("a.bin"u8.ToArray());
+        b.AddRange(Rnd(r, 5000));
+        var f = Assert.Single(Scan(new SparseDevice(3L << 30, (0, [.. b])), [new Extent(0, 100 << 20)]));
+        Assert.Equal(("zip", Chance.Partial), (f.Extension, f.Chance));
+    }
+
+    [Fact]
     public void ClaimBeyondTheFreeRangeIsPartial()
     {
         var wav = Wav(new Random(15));

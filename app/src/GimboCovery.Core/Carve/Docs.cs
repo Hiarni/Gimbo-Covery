@@ -7,20 +7,23 @@ public static partial class Carver
     private static Hit? Pdf(Src s, long at)
     {
         if (s[at + 5] is not ('1' or '2') || s[at + 6] != '.') return null;
-        long max = Math.Min(at + (1L << 30), s.Length), p = at + 8, last = -1, check = (at / 512 + 1) * 512;
+        long max = Math.Min(at + (1L << 30), s.Length), p = at + 8, last = -1, check = (at / 512 + 1) * 512, inside = -1;
         while (true)
         {
             long eof = s.Find("%%EOF"u8, p, max);
-            long other = NextFile(s, ref check, eof < 0 ? max : eof);
-            if (other >= 0) return last >= 0 ? new Hit(last - at, "pdf", true) : new Hit(other - at, "pdf", false);
-            if (eof < 0) return last >= 0 ? new Hit(last - at, "pdf", true) : max == s.Length ? Cut(s, at, "pdf") : null;
+            long other = NextFile(s, ref check, eof < 0 ? max : eof, eof >= 0, ref inside);
+            if (other >= 0) return last >= 0 ? Whole() : new Hit(other - at, "pdf", false);
+            if (eof < 0) return last >= 0 ? Whole() : max == s.Length ? Cut(s, at, "pdf") : null;
             long end = eof + 5;
             if (s[end] == '\r') end++;
             if (s[end] == '\n') end++;
             last = end;
-            if (!PdfGoesOn(s, end)) return new Hit(last - at, "pdf", true);
+            if (!PdfGoesOn(s, end)) return Whole();
             p = end;
         }
+
+        // ab der ersten zweifelhaften Stelle sucht der Suchlauf weiter: liegt dort wirklich eine andere Datei, wird sie auch gefunden
+        Hit Whole() => new(last - at, "pdf", true, Proven: inside < 0 || inside >= last ? null : inside - at);
     }
 
     /// <summary>Folgt nach %%EOF noch PDF (Nachträge, linearisierte Dateien)? Dann geht die Datei weiter.</summary>
@@ -33,15 +36,21 @@ public static partial class Carver
         return t.Length > 0 && (char.IsAsciiDigit((char)t[0]) || t.StartsWith("xref"u8) || t.StartsWith("trailer"u8) || t.StartsWith("startxref"u8) || t.StartsWith("%%EOF"u8));
     }
 
-    /// <summary>Nächster Sektoranfang in [check, upto), an dem eine andere Datei beginnt: begrenzt Formate ohne Längenangabe.</summary>
-    private static long NextFile(Src s, ref long check, long upto)
+    /// <summary>Nächster Sektoranfang in [check, upto), an dem eine andere Datei beginnt: begrenzt Formate ohne Längenangabe. <paramref name="inside"/>: erste Stelle, die auch zum Inhalt gehören kann.</summary>
+    private static long NextFile(Src s, ref long check, long upto, bool ends, ref long inside)
     {
         for (; check < upto; check += 512)
         {
             var probe = Match(s.Span(check, Head));
             if (probe is null || Weak(probe) && !(probe(s, check) is { Complete: true } hit && hit.Size >= MinSize(hit.Ext))) continue;
             // Bild direkt nach „stream“ gehört zur PDF selbst (eingebettetes JPEG), keine neue Datei
-            if (Encoding.ASCII.GetString(s.Span(check - 16, 16)).Contains("stream")) continue;
+            if (Encoding.ASCII.GetString(s.Span(check - 16, 16)).Contains("stream") || s.Is(check - 6, "Exif\0\0"u8)) continue;
+            // kommt als Nächstes „endstream“, liegt die Stelle mitten in einem Datenstrom: Zufall oder Vorschaubild eines eingebetteten Fotos
+            if (ends && s.Find("stream"u8, check, upto) is >= 0 and var k && s.Is(k - 3, "end"u8))
+            {
+                if (inside < 0) inside = check;
+                continue;
+            }
             return check;
         }
         return -1;
@@ -72,8 +81,9 @@ public static partial class Carver
                     if ((flags & 8) != 0 && csize == 0)
                     {
                         // die XML-Teile von Office-Dateien sind klein: nicht für jede zerstückelte Datei 1 GB lesen
-                        p = Descriptor(s, data, data + (name.EndsWith(".xml") || name.EndsWith(".rels") ? 64L << 20 : 1L << 30));
-                        if (p < 0) return new Hit(entry - at, ext, false);
+                        bool small = name.EndsWith(".xml") || name.EndsWith(".rels");
+                        p = Descriptor(s, data, data + (small ? 64L << 20 : 1L << 30));
+                        if (p < 0) return small ? new Hit(entry - at, ext, false) : Cut(s, at, ext);
                     }
                     else
                     {
@@ -151,6 +161,7 @@ public static partial class Carver
         if (!v5 && s[at + 6] != 0) return null;
         long p = at + (v5 ? 8 : 7);
         int blocks = 0;
+        long known = at; // Ende des letzten Blockkopfs
         while (p - at < (16L << 30))
         {
             if (!s.Has(p, 7)) return blocks > 1 ? Cut(s, at, "rar") : null;
@@ -179,10 +190,11 @@ public static partial class Carver
                 int type = s[p + 2], fl = (int)s.U16(p + 3, true);
                 long size = s.U16(p + 5, true);
                 // altes RAR braucht keinen Endblock: hört die Blockkette sauber auf, ist das Archiv zu Ende
-                if (size < 7 || type is < 0x72 or > 0x7B) return blocks > 1 ? new Hit(p - at, "rar", true) : null;
+                if (size < 7 || type is < 0x72 or > 0x7B) return blocks > 1 ? new Hit(p - at, "rar", true, Proven: known - at) : null;
                 long add = (fl & 0x8000) != 0 ? s.U32(p + 7, true) : 0;
                 if (type == 0x74 && (fl & 0x100) != 0) add += (long)s.U32(p + 32, true) << 32;
                 next = p + size + add;
+                known = p + size;
                 end = type == 0x7B;
             }
             if (next <= p) return blocks > 1 ? new Hit(p - at, "rar", false) : null;
@@ -262,7 +274,7 @@ public static partial class Carver
             long p = at + (pages - 1) * k / 16 * page;
             ok = p == at || s[p] is 1 or 2 or 3 or 4 or 5 or 10 or 13 || s.U32(p) <= pages;
         }
-        return new Hit(size, "db", ok);
+        return new Hit(size, "db", ok, Proven: ok ? 100 : 0);
     }
 
     private static Hit? Ole(Src s, long at)

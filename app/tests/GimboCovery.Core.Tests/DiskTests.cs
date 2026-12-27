@@ -121,6 +121,37 @@ public sealed class DiskTests : IDisposable
     }
 
     [Fact]
+    public void OwnShareNeedsAQuestion()
+    {
+        // Verwaltungsfreigabe, nur mit Adminrechten erreichbar
+        var share = @"\\localhost\" + Path.GetTempPath()[0] + "$";
+        if (Directory.Exists(share)) Assert.Null(Drives.IsOn(share, [0]));
+    }
+
+    [Fact]
+    public void ReadingBesideDoesNotDamageAFile()
+    {
+        var dev = new BadDevice(new byte[8192], new Extent(4096, 512));
+        using var good = new ExtentStream(new Beside(dev), [new Extent(0, 4096)], 4096);
+        good.ReadExactly(new byte[4096]);
+        Assert.Equal((0, 512), (good.BadBytes, dev.BadBytes));
+    }
+
+    /// <summary>Während gelesen wird, trifft ein anderer Thread auf die defekte Stelle.</summary>
+    private sealed class Beside(BadDevice dev) : BlockDevice
+    {
+        public override long Length => dev.Length;
+        public override long BadBytes => dev.BadBytes;
+        public override int ReadAt(long offset, Span<byte> dest)
+        {
+            var other = new Thread(() => dev.ReadAt(4096, new byte[512]));
+            other.Start();
+            other.Join();
+            return dev.ReadAt(offset, dest);
+        }
+    }
+
+    [Fact]
     public void DamagedFileIsReported()
     {
         var dev = new BadDevice(Enumerable.Repeat((byte)1, 8192).ToArray(), new Extent(4096, 512));
