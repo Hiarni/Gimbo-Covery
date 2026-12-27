@@ -9,7 +9,8 @@ public static partial class Carver
 
     private static Hit? Jpeg(Src s, long at)
     {
-        const long max = 256L << 20;
+        // so lange Strecken ganz ohne FF gibt es in Bilddaten nicht: dort liegt nichts mehr von diesem Foto
+        const long max = 256L << 20, gap = 16L << 20;
         long p = at + 2;
         bool scan = false;
         DateTime? mod = null;
@@ -39,8 +40,8 @@ public static partial class Carver
             scan = true;
             while (true)
             {
-                long ff = s.Find([0xFF], p, at + max);
-                if (ff < 0) return Cut(s, at, "jpg", mod);
+                long ff = s.Find([0xFF], p, Math.Min(at + max, p + gap));
+                if (ff < 0) return s.Length - p <= gap ? Cut(s, at, "jpg", mod) : new Hit(p - at, "jpg", false, mod);
                 int nb = s[ff + 1];
                 if (nb < 0) return Cut(s, at, "jpg", mod);
                 if (nb == 0 || nb is >= 0xD0 and <= 0xD7)
@@ -112,13 +113,14 @@ public static partial class Carver
         if (s.U32(at + 6, true) != 0 || dib is not (12 or 40 or 52 or 56 or 64 or 108 or 124) || offset < 14 + dib || offset >= size || size > (512L << 20)) return null;
         if (dib >= 40)
         {
-            int w = (int)s.U32(at + 18, true), h = Math.Abs((int)s.U32(at + 22, true));
+            int w = (int)s.U32(at + 18, true);
+            long h = Math.Abs((long)(int)s.U32(at + 22, true));
             int bpp = (int)s.U16(at + 28, true);
             if (w is < 1 or > 65535 || h is < 1 or > 65535 || s.U16(at + 26, true) != 1 || bpp is not (1 or 4 or 8 or 16 or 24 or 32)) return null;
             // unkomprimiert: Größe muss zu den Bildzeilen passen
             if (s.U32(at + 30, true) == 0 && offset + (w * bpp + 31) / 32 * 4L * h > size) return null;
         }
-        return at + size <= s.Length ? new Hit(size, "bmp", true) : Cut(s, at, "bmp");
+        return at + size <= s.Length ? new Hit(size, "bmp", true, Proven: offset) : Cut(s, at, "bmp");
     }
 
     private static Hit? Tiff(Src s, long at)
@@ -132,10 +134,10 @@ public static partial class Carver
             : t.Make.StartsWith("SONY", StringComparison.OrdinalIgnoreCase) ? "arw"
             : t.Make.StartsWith("OLYMPUS", StringComparison.OrdinalIgnoreCase) ? "orf"
             : "tif";
-        return at + t.End <= s.Length ? new Hit(t.End, ext, true, t.Modified) : Cut(s, at, ext, t.Modified);
+        return at + t.End <= s.Length ? new Hit(t.End, ext, t.Whole, t.Modified) : Cut(s, at, ext, t.Modified);
     }
 
-    private sealed record TiffInfo(long End, string Make, bool Dng, DateTime? Modified);
+    private sealed record TiffInfo(long End, string Make, bool Dng, DateTime? Modified, bool Whole);
 
     private static readonly int[] TiffTypeSize = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4];
 
@@ -151,7 +153,8 @@ public static partial class Carver
         DateTime? original = null, changed = null;
         var todo = new Queue<long>([first]);
         var seen = new HashSet<long>();
-        while (todo.Count > 0 && seen.Count < 64)
+        // mehrseitige Scans haben je Seite ein IFD
+        while (todo.Count > 0 && seen.Count < 10_000)
         {
             long ifd = todo.Dequeue();
             if (!seen.Add(ifd)) continue;
@@ -193,7 +196,7 @@ public static partial class Carver
             long nextIfd = s.U32(t + ifd + 2 + count * 12L, le);
             if (nextIfd != 0) todo.Enqueue(nextIfd);
         }
-        return end > limit - t ? null : new TiffInfo(end, make, dng, original ?? changed);
+        return end > limit - t ? null : new TiffInfo(end, make, dng, original ?? changed, todo.Count == 0);
     }
 
     private static long TiffValue(Src s, long p, int type, bool le) => type == 3 ? s.U16(p, le) : s.U32(p, le);
@@ -204,13 +207,11 @@ public static partial class Carver
         if (offsets < 0 || counts < 0) return 0;
         long end = 0;
         int w = type == 3 ? 2 : 4, cw = countType == 3 ? 2 : 4;
-        for (int i = 0; i < n; i++)
-        {
-            // ein einzelner Wert steht direkt im Eintrag (offsets/counts zeigen dann schon auf ihn)
-            long off = TiffValue(s, t + offsets + (long)i * w, type, le);
-            long len = TiffValue(s, t + counts + (long)i * cw, countType, le);
-            end = Math.Max(end, off + len);
-        }
+        // Tabellen nacheinander lesen: im Wechsel lüde jeder Streifen den Puffer zweimal neu
+        // (ein einzelner Wert steht direkt im Eintrag, offsets/counts zeigen dann schon auf ihn)
+        var off = new long[n];
+        for (int i = 0; i < n; i++) off[i] = TiffValue(s, t + offsets + (long)i * w, type, le);
+        for (int i = 0; i < n; i++) end = Math.Max(end, off[i] + TiffValue(s, t + counts + (long)i * cw, countType, le));
         return end;
     }
 
@@ -229,9 +230,11 @@ public static partial class Carver
         p += 4 + s.U32(p);
         p += 4 + s.U32(p);
         p += version == 1 ? 4 + s.U32(p) : 8 + (long)s.U64(p);
+        if (p < at) return null;
         if (!s.Has(p, 2)) return Cut(s, at, "psd");
         int comp = (int)s.U16(p);
         p += 2;
+        long proven = p - at;
         long rows = channels * h;
         if (comp == 0) p += rows * ((w * depth + 7) / 8);
         else if (comp == 1)
@@ -243,6 +246,6 @@ public static partial class Carver
             p += rows * cw + sum;
         }
         else return new Hit(p - at, "psd", false); // ZIP-gepackt: Länge nicht bestimmbar
-        return p <= s.Length ? new Hit(p - at, "psd", true) : Cut(s, at, "psd");
+        return p <= s.Length ? new Hit(p - at, "psd", true, Proven: proven) : Cut(s, at, "psd");
     }
 }

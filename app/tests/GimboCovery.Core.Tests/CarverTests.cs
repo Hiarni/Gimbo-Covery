@@ -169,6 +169,219 @@ public class CarverTests(ITestOutputHelper output)
         Assert.Empty(Scan(new MemoryDevice(bytes)));
     }
 
+    /// <summary>Großes, bis auf ein paar Stücke leeres Gerät; zählt gelesene Bytes.</summary>
+    private sealed class SparseDevice(long length, params (long At, byte[] Data)[] parts) : BlockDevice
+    {
+        public long Total;
+        public Action<long>? OnRead;
+        public override long Length => length;
+
+        public override int ReadAt(long offset, Span<byte> dest)
+        {
+            if (offset < 0 || offset >= length) return 0;
+            int n = (int)Math.Min(dest.Length, length - offset);
+            dest[..n].Clear();
+            foreach (var (at, data) in parts)
+            {
+                long from = Math.Max(at, offset), to = Math.Min(at + data.Length, offset + n);
+                if (from < to) data.AsSpan((int)(from - at), (int)(to - from)).CopyTo(dest[(int)(from - offset)..]);
+            }
+            Total += n;
+            OnRead?.Invoke(Total);
+            return n;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PdfIsNotCutAtChanceSignatures(bool linearized)
+    {
+        var r = new Random(11);
+        var b = new List<byte>();
+        b.AddRange("%PDF-1.7\n"u8.ToArray());
+        if (linearized) b.AddRange("1 0 obj\nendobj\nstartxref\n0\n%%EOF\n"u8.ToArray());
+        b.AddRange("2 0 obj\n<<>>\nstream\n"u8.ToArray());
+        b.AddRange(Rnd(r, 100_000));
+        b.AddRange("\nendstream\nendobj\nxref\ntrailer\nstartxref\n9\n%%EOF\n"u8.ToArray());
+        var pdf = b.ToArray();
+        "BM"u8.CopyTo(pdf.AsSpan(20 * 512));
+        new byte[] { 0xFF, 0xFB, 0x90, 0x00 }.CopyTo(pdf, 40 * 512);
+        var f = Assert.Single(Scan(new SparseDevice(1 << 20, (4096, pdf))));
+        Assert.Equal((pdf.Length, Chance.Good), (f.Size, f.Chance));
+    }
+
+    [Fact]
+    public void LostEndDoesNotReachToTheEndOfTheDrive()
+    {
+        var r = new Random(12);
+        const long tera = 1L << 40;
+        // Foto, dessen Rest woanders lag: dahinter nur Nullen
+        var jpg = Jpeg(r, 30_000, withThumb: false)[..20_000];
+        // Office-Datei ohne auffindbare Datenbeschreibung
+        var zip = new List<byte>();
+        zip.AddRange("PK\x03\x04"u8.ToArray());
+        zip.AddRange([20, 0, 8, 0, 8, 0]);
+        zip.AddRange(new byte[16]);
+        U16(zip, 8, true); U16(zip, 0, true);
+        zip.AddRange("word.xml"u8.ToArray());
+        zip.AddRange(Rnd(r, 5000));
+        var mp4 = new List<byte>();
+        Box(mp4, "ftyp", [.. "isom"u8, 0, 0, 2, 0, .. "isommp41"u8]);
+        U32(mp4, 0);
+        mp4.AddRange("mdat"u8.ToArray());
+        mp4.AddRange(Rnd(r, 9000));
+        var dev = new SparseDevice(tera, (4096, jpg), (1 << 20, [.. zip]), (2 << 20, [.. mp4]));
+        var found = Scan(dev, [new Extent(0, 200L << 20)]);
+        Assert.Equal(["jpg", "mp4"], found.Select(f => f.Extension));
+        Assert.All(found, f => Assert.InRange(f.Size, 9000, 8 << 20));
+        Assert.All(found, f => Assert.NotEqual(Chance.Good, f.Chance));
+    }
+
+    [Fact]
+    public void LiveWebmWithClustersOfUnknownSizeIsFoundWhole()
+    {
+        var r = new Random(13);
+        var b = new List<byte> { 0x1A, 0x45, 0xDF, 0xA3, 0x87, 0x42, 0x82, 0x84 };
+        b.AddRange("webm"u8.ToArray());
+        byte[] unknown = [0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF];
+        b.AddRange([0x18, 0x53, 0x80, 0x67, .. unknown]);
+        for (int c = 0; c < 3; c++)
+        {
+            b.AddRange([0x1F, 0x43, 0xB6, 0x75, .. unknown, 0xE7, 0x81, (byte)c]);
+            for (int k = 0; k < 4; k++) b.AddRange([0xA3, 0x47, 0xD0, .. Rnd(r, 2000)]);
+        }
+        var f = Assert.Single(Scan(new SparseDevice(1L << 32, (512, [.. b])), [new Extent(0, 1 << 20)]));
+        Assert.Equal(("webm", b.Count, Chance.Good), (f.Extension, f.Size, f.Chance));
+    }
+
+    [Fact]
+    public void ClaimedLengthDoesNotHideFilesInside()
+    {
+        var r = new Random(14);
+        var png = Png(r);
+        // WAV-Kopf mit 4 MB, davon ist nur der Anfang da: dahinter liegt inzwischen ein Foto
+        var wav = new List<byte>();
+        wav.AddRange("RIFF"u8.ToArray());
+        U32(wav, 12 + (4 << 20), true);
+        wav.AddRange("WAVEdata"u8.ToArray());
+        U32(wav, 4 << 20, true);
+        wav.AddRange(Rnd(r, 65_000));
+        // MKV: Segment 4 MB, das nächste Element ist überschrieben
+        var mkv = Mkv(r);
+        new byte[] { 0x10, 0x40, 0x00, 0x00 }.CopyTo(mkv, mkv.Length - 2006 - 4);
+        var dev = new SparseDevice(32 << 20, (0, [.. wav]), (1 << 20, png), (8 << 20, mkv), (9 << 20, png));
+        var found = Scan(dev);
+        Assert.Equal(["wav", "png", "mkv", "png"], found.Select(f => f.Extension));
+        Assert.Equal([Chance.Partial, Chance.Good, Chance.Partial, Chance.Good], found.Select(f => f.Chance));
+        Assert.Equal(20 + (4 << 20), found[0].Size);
+    }
+
+    [Fact]
+    public void ClaimBeyondTheFreeRangeIsPartial()
+    {
+        var wav = Wav(new Random(15));
+        var f = Assert.Single(Scan(new SparseDevice(1 << 20, (0, wav)), [new Extent(0, 2048)]));
+        Assert.Equal(wav.Length, f.Size);
+        Assert.NotEqual(Chance.Good, f.Chance);
+    }
+
+    [Fact]
+    public void AdjacentVideosStaySeparate()
+    {
+        var r = new Random(16);
+        var one = new List<byte>(Mp4(r));
+        Box(one, "free", new byte[4608 - one.Count - 8]);
+        var found = Scan(new SparseDevice(1 << 20, (0, [.. one]), (4608, [.. one])));
+        Assert.Equal([4608, 4608], found.Select(f => (int)f.Size));
+        Assert.All(found, f => Assert.Equal(Chance.Good, f.Chance));
+    }
+
+    [Fact]
+    public async Task NonsenseLengthsDoNotHangTheSearch()
+    {
+        var r = new Random(17);
+        var zip = new List<byte>();
+        zip.AddRange("PK\x03\x04"u8.ToArray());
+        zip.AddRange([20, 0, 0, 0, 0, 0]);
+        zip.AddRange(new byte[8]);
+        U32(zip, 600, true); U32(zip, 600, true); U16(zip, 1, true); U16(zip, 0, true);
+        zip.Add((byte)'a');
+        zip.AddRange(Rnd(r, 600));
+        zip.AddRange("PK\x06\x06"u8.ToArray());
+        U64(zip, -12, true);
+        var bmp = Bmp(r);
+        new byte[] { 0, 0, 0, 0x80 }.CopyTo(bmp, 22);
+        var png = Png(r);
+        var dev = new SparseDevice(1 << 20, (0, [.. zip]), (8192, bmp), (32768, png));
+        var found = await Task.Run(() => Scan(dev)).WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Contains(found, f => f.Extension == "png" && f.Size == png.Length);
+    }
+
+    [Fact]
+    public void ManyPageTiffIsWhole()
+    {
+        var b = new List<byte>();
+        b.AddRange("II*\0"u8.ToArray());
+        U32(b, 8, true);
+        const int pages = 100, page = 2 + 2 * 12 + 4 + 600;
+        for (int i = 0; i < pages; i++)
+        {
+            int at = 8 + i * page;
+            U16(b, 2, true);
+            Entry(b, 273, 4, 1, at + 30);
+            Entry(b, 279, 4, 1, 600);
+            U32(b, i == pages - 1 ? 0 : at + page, true);
+            b.AddRange(new byte[600]);
+        }
+        var f = Assert.Single(Scan(new SparseDevice(1 << 20, (0, [.. b]))));
+        Assert.Equal((b.Count, Chance.Good), (f.Size, f.Chance));
+    }
+
+    [Fact]
+    public void TornMp3IsPartial()
+    {
+        var r = new Random(18);
+        var b = new List<byte>();
+        for (int i = 0; i < 30; i++)
+        {
+            b.AddRange([0xFF, 0xFB, 0x90, 0x00]);
+            b.AddRange(Rnd(r, 413));
+        }
+        var mp3 = b.ToArray();
+        new byte[32].CopyTo(mp3, 4);
+        byte[] info = [.. "Info"u8, 0, 0, 0, 1, 0, 0, 0, 100];
+        info.CopyTo(mp3, 36);
+        var f = Assert.Single(Scan(new SparseDevice(1 << 20, (0, mp3))));
+        Assert.NotEqual(Chance.Good, f.Chance);
+        mp3[36 + 11] = 29;
+        Assert.Equal(Chance.Good, Assert.Single(Scan(new SparseDevice(1 << 20, (0, mp3)))).Chance);
+    }
+
+    [Fact]
+    public void PhotoIsNotReadOverAndOver()
+    {
+        var jpg = Jpeg(new Random(19), 2 << 20, withThumb: false);
+        var dev = new SparseDevice(8 << 20, (0, jpg));
+        Assert.Equal(jpg.Length, Assert.Single(Scan(dev)).Size);
+        Assert.InRange(dev.Total, 0, 24 << 20);
+    }
+
+    [Fact]
+    public void CancelWorksInsideALongFileAndKeepsFinds()
+    {
+        var r = new Random(20);
+        var ts = new byte[188 * 200_000];
+        for (int i = 0; i < ts.Length; i += 188) ts[i] = 0x47;
+        var wav = Wav(r);
+        using var cts = new CancellationTokenSource();
+        var dev = new SparseDevice(64 << 20, (0, wav), (8192, ts)) { OnRead = n => { if (n > 10 << 20) cts.Cancel(); } };
+        var found = new List<FoundFile>();
+        Assert.Throws<OperationCanceledException>(() => Carver.Scan(dev, new ScanContext(found.Add, cts.Token)));
+        Assert.InRange(dev.Total, 0, 12 << 20);
+        Assert.Equal("wav", Assert.Single(found).Extension);
+    }
+
     [Fact]
     public void RandomDataIsFastAndEmpty()
     {
@@ -558,14 +771,15 @@ public class CarverTests(ITestOutputHelper output)
 
     private static byte[] SevenZip(Random r)
     {
+        var data = Rnd(r, 2100);
         var start = new List<byte>();
         U64(start, 2000, true);
         U64(start, 100, true);
-        U32(start, 0, true);
+        U32(start, Carver.Crc32(data.AsSpan(2000)), true);
         var b = new List<byte> { 0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C, 0, 4 };
         U32(b, Carver.Crc32([.. start]), true);
         b.AddRange(start);
-        b.AddRange(Rnd(r, 2100));
+        b.AddRange(data);
         return [.. b];
     }
 
@@ -586,6 +800,7 @@ public class CarverTests(ITestOutputHelper output)
         var b = new byte[3 * 4096];
         r.NextBytes(b);
         "SQLite format 3\0"u8.CopyTo(b);
+        b[4096] = b[8192] = 0x0D;
         BinaryPrimitives.WriteUInt16BigEndian(b.AsSpan(16), 4096);
         BinaryPrimitives.WriteUInt32BigEndian(b.AsSpan(24), 7);
         BinaryPrimitives.WriteUInt32BigEndian(b.AsSpan(28), 3);

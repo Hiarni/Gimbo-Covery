@@ -24,18 +24,21 @@ public static partial class Carver
             _ when brand.StartsWith("3gp") || brand.StartsWith("3g2") => "3gp",
             _ => "mp4",
         };
-        long p = at;
+        long p = at, proven = 0;
         bool head = false, data = false;
         DateTime? mod = null;
+        Hit End(bool ok) => new(p - at, ext, ok, mod, ok ? proven : 0);
         while (p - at < (64L << 30))
         {
-            if (!s.Has(p, 8)) return new Hit(Math.Min(p, s.Length) - at, ext, head && data && p <= s.Length, mod);
+            if (!s.Has(p, 8)) return End(head && data);
             long size = s.U32(p);
             string type = Encoding.ASCII.GetString(s.Span(p + 4, 4));
-            if (!BmffTop.Contains(type)) return new Hit(p - at, ext, head && data, mod);
+            // „ftyp“ gibt es nur am Anfang: dort beginnt lückenlos die nächste Datei
+            if (!BmffTop.Contains(type) || type == "ftyp" && p > at) return End(head && data);
             if (size == 1) size = (long)s.U64(p + 8);
             else if (size == 0) return Cut(s, at, ext, mod); // reicht bis zum Dateiende: Länge unbekannt
-            if (size < 8) return new Hit(p - at, ext, false, mod);
+            if (size < 8) return End(false);
+            if (size > s.Length - p) return Cut(s, at, ext, mod);
             if (type == "moov")
             {
                 head = true;
@@ -43,8 +46,9 @@ public static partial class Carver
             }
             head |= type == "meta";
             data |= type is "mdat" or "moof";
+            // Länge von mdat ist erst belegt, wenn dahinter der nächste Kasten folgt; Fotos sind klein und enthalten selbst JPEGs
+            proven = type == "mdat" && ext is not ("heic" or "avif" or "cr3") ? p + 8 - at : p + size - at;
             p += size;
-            if (p > s.Length) return Cut(s, at, ext, mod);
         }
         return null;
     }
@@ -66,19 +70,36 @@ public static partial class Carver
             "WEBP" => "webp",
             _ => null,
         };
-        long size = s.U32(at + 4, true) + 8L;
-        if (ext is null || size < 20 || !Ascii4(s.Span(at + 12, 4))) return null;
-        long p = at + size + (size & 1);
+        if (ext is null || !Ascii4(s.Span(at + 12, 4))) return null;
+        if (s.U32(at + 4, true) == 0xFFFFFFFF) return Cut(s, at, ext); // gestreamt geschrieben: Länge unbekannt
+        if (s.U32(at + 4, true) < 12) return null;
+        long p = at, proven = 0;
+        bool ok = true;
         // OpenDML: AVIs über 1 GB gehen in weiteren RIFF-AVIX-Blöcken weiter
-        while (ext == "avi" && s.Is(p, "RIFF"u8) && s.Is(p + 8, "AVIX"u8))
+        do
         {
-            long n = s.U32(p + 4, true) + 8L;
-            p += n + (n & 1);
+            long size = s.U32(p + 4, true) + 8L, stop = p + size;
+            for (long c = p + 12; stop - c >= 8;)
+            {
+                if (!Ascii4(s.Span(c, 4)))
+                {
+                    // hinter „movi“ muss bei AVI der Index stehen; WAV-Schreiber vergessen gern das Füllbyte
+                    ok &= ext != "avi";
+                    break;
+                }
+                proven = c + 8 - at;
+                long n = s.U32(c + 4, true);
+                c += 8 + n + (n & 1);
+            }
+            p = stop + (size & 1);
         }
-        return p <= s.Length ? new Hit(p - at, ext, true) : Cut(s, at, ext);
+        while (ext == "avi" && s.Is(p, "RIFF"u8) && s.Is(p + 8, "AVIX"u8));
+        return p <= s.Length ? new Hit(p - at, ext, ok, Proven: ok ? proven : 0) : Cut(s, at, ext);
     }
 
-    private static readonly HashSet<long> MkvTop = [0x114D9B74, 0x1549A966, 0x1654AE6B, 0x1F43B675, 0x1C53BB6B, 0x1941A469, 0x1043A770, 0x1254C367, 0xEC, 0xBF];
+    private const long MkvClusterId = 0x1F43B675;
+    private static readonly HashSet<long> MkvTop = [0x114D9B74, 0x1549A966, 0x1654AE6B, MkvClusterId, 0x1C53BB6B, 0x1941A469, 0x1043A770, 0x1254C367, 0xEC, 0xBF];
+    private static readonly HashSet<long> MkvInCluster = [0xE7, 0x5854, 0xA7, 0xAB, 0xA3, 0xA0, 0xAF, 0xEC, 0xBF];
 
     /// <summary>EBML-Zahl; als Größe ohne Längenmarkierung, long.MaxValue = „unbekannte Größe“; -1 = ungültig.</summary>
     private static long Vint(Src s, long p, out int len, bool id = false)
@@ -124,21 +145,29 @@ public static partial class Carver
         long seg = Vint(s, p + gl, out int ssl);
         if (seg < 0) return null;
         p += gl + ssl;
-        if (seg != long.MaxValue)
-            return p + seg <= s.Length ? new Hit(p + seg - at, ext, true) : Cut(s, at, ext);
-        // Segment ohne Größe (Live-Aufnahme): Kinder ablaufen, bis etwas Fremdes kommt
-        bool clusters = false;
-        while (p - at < (64L << 30))
+        bool known = seg != long.MaxValue;
+        if (known && seg > s.Length - p) return Cut(s, at, ext);
+        // Kinder ablaufen: mit Größe zeigt das, ob die Datei bis zum Ende noch da ist; ohne (Live-Aufnahme) endet sie, wo etwas Fremdes kommt
+        long stop = known ? p + seg : at + (64L << 30);
+        bool clusters = false, open = false;
+        while (p < stop)
         {
             long id = Vint(s, p, out int il, true);
-            if (id < 0 || !MkvTop.Contains(id)) return new Hit(Math.Min(p, s.Length) - at, ext, clusters);
+            bool inner = open && MkvInCluster.Contains(id);
+            if (id < 0 || !inner && !MkvTop.Contains(id)) return known ? new Hit(stop - at, ext, false) : new Hit(Math.Min(p, s.Length) - at, ext, clusters);
             long sz = Vint(s, p + il, out int sl);
-            if (sz is < 0 or long.MaxValue) return Cut(s, at, ext);
-            clusters |= id == 0x1F43B675;
+            clusters |= id == MkvClusterId;
+            open = inner;
+            if (id == MkvClusterId && sz == long.MaxValue)
+            {
+                open = true;
+                p += il + sl;
+                continue;
+            }
+            if (sz < 0 || sz > s.Length - p) return known ? new Hit(stop - at, ext, false) : Cut(s, at, ext);
             p += il + sl + sz;
-            if (p > s.Length) return Cut(s, at, ext);
         }
-        return null;
+        return known ? new Hit(stop - at, ext, true) : null;
     }
 
     private static readonly int[] V1L3 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
@@ -170,7 +199,11 @@ public static partial class Carver
             while (p < limit && Mp3Frame(s.Span(p, 4), 0) == 0) p++;
             if (p >= limit) return null;
         }
-        int frames = 0;
+        int frames = 0, named = 0;
+        // Xing/Info im ersten Frame nennt die Zahl der Frames
+        var first = s.Span(p, 64);
+        int x = Math.Max(first.IndexOf("Xing"u8), first.IndexOf("Info"u8));
+        if (x > 0 && (s.U32(p + x + 4) & 1) != 0) named = (int)Math.Min(s.U32(p + x + 8), int.MaxValue);
         int b1 = s[p + 1] & 0xFE, rate = (s[p + 2] >> 2) & 3;
         while (p - at < (1L << 30))
         {
@@ -182,7 +215,7 @@ public static partial class Carver
         if (frames < (id3 ? 2 : 20)) return null;
         if (p > s.Length) return Cut(s, at, "mp3");
         if (s.Is(p, "TAG"u8)) p += 128;
-        return p <= s.Length ? new Hit(p - at, "mp3", true) : Cut(s, at, "mp3");
+        return p <= s.Length ? new Hit(p - at, "mp3", frames + 1 >= named, Proven: p - at) : Cut(s, at, "mp3");
     }
 
     private static Hit? Flac(Src s, long at)
@@ -352,7 +385,7 @@ public static partial class Carver
         if (fileSize >= hsize && fileSize < (64L << 30)) end = at + fileSize;
         else if (s.Is(at + hsize, AsfData)) end = at + hsize + (long)s.U64(at + hsize + 16, true);
         else return null;
-        return end <= s.Length ? new Hit(end - at, ext, true) : Cut(s, at, ext);
+        return end <= s.Length ? new Hit(end - at, ext, true, Proven: hsize) : Cut(s, at, ext);
     }
 
     private static Hit? Ts(Src s, long at)

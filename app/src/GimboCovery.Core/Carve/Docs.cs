@@ -38,7 +38,8 @@ public static partial class Carver
     {
         for (; check < upto; check += 512)
         {
-            if (Match(s.Span(check, Head)) is null) continue;
+            var probe = Match(s.Span(check, Head));
+            if (probe is null || Weak(probe) && !(probe(s, check) is { Complete: true } hit && hit.Size >= MinSize(hit.Ext))) continue;
             // Bild direkt nach „stream“ gehört zur PDF selbst (eingebettetes JPEG), keine neue Datei
             if (Encoding.ASCII.GetString(s.Span(check - 16, 16)).Contains("stream")) continue;
             return check;
@@ -49,11 +50,13 @@ public static partial class Carver
     private static Hit? Zip(Src s, long at)
     {
         const long max = 8L << 30;
-        long p = at;
+        long p = at, entry = at;
         int files = 0;
         string ext = "zip";
         while (p - at < max)
         {
+            if (p < entry) return files > 0 ? new Hit(entry - at, ext, false) : null; // unsinnige Länge führt zurück
+            entry = p;
             if (!s.Has(p, 4)) return files > 0 ? Cut(s, at, ext) : null;
             if (s[p] != 'P' || s[p + 1] != 'K') return files > 0 ? new Hit(p - at, ext, false) : null;
             switch (s.U16(p + 2, true))
@@ -63,12 +66,14 @@ public static partial class Carver
                     if (nlen is 0 or > 1024 || s.U16(p + 4, true) > 100) return files > 0 ? new Hit(p - at, ext, false) : null;
                     long csize = s.U32(p + 18, true), data = p + 30 + nlen + xlen;
                     if (csize == 0xFFFFFFFF) csize = Zip64Size(s, p + 30 + nlen, xlen);
-                    if (ext == "zip") ext = ZipKind(s, Encoding.UTF8.GetString(s.Span(p + 30, nlen)), data, csize, s.U16(p + 8, true) == 0);
+                    string name = Encoding.UTF8.GetString(s.Span(p + 30, nlen));
+                    if (ext == "zip") ext = ZipKind(s, name, data, csize, s.U16(p + 8, true) == 0);
                     files++;
                     if ((flags & 8) != 0 && csize == 0)
                     {
-                        p = Descriptor(s, data, data + (1L << 30));
-                        if (p < 0) return Cut(s, at, ext);
+                        // die XML-Teile von Office-Dateien sind klein: nicht für jede zerstückelte Datei 1 GB lesen
+                        p = Descriptor(s, data, data + (name.EndsWith(".xml") || name.EndsWith(".rels") ? 64L << 20 : 1L << 30));
+                        if (p < 0) return new Hit(entry - at, ext, false);
                     }
                     else
                     {
@@ -80,7 +85,7 @@ public static partial class Carver
                 case 0x0807: p += 16; break;
                 case 0x0201: p += 46 + s.U16(p + 28, true) + s.U16(p + 30, true) + s.U16(p + 32, true); break;
                 case 0x0505: p += 6 + s.U16(p + 4, true); break;
-                case 0x0606: p += 12 + (long)s.U64(p + 4, true); break;
+                case 0x0606 when s.U64(p + 4, true) is var n && n <= (ulong)s.Length: p += 12 + (long)n; break;
                 case 0x0706: p += 20; break;
                 case 0x0605:
                     p += 22 + s.U16(p + 20, true);
@@ -180,6 +185,7 @@ public static partial class Carver
                 next = p + size + add;
                 end = type == 0x7B;
             }
+            if (next <= p) return blocks > 1 ? new Hit(p - at, "rar", false) : null;
             blocks++;
             p = next;
             if (p > s.Length) return Cut(s, at, "rar");
@@ -212,7 +218,17 @@ public static partial class Carver
         long off = (long)s.U64(at + 12, true), size = (long)s.U64(at + 20, true);
         if (size is <= 0 or > (64 << 20) || off is < 0 or > (64L << 30)) return null;
         long end = 32 + off + size;
-        return at + end <= s.Length ? new Hit(end, "7z", true) : Cut(s, at, "7z");
+        if (at + end > s.Length) return Cut(s, at, "7z");
+        // die Prüfsumme des Endblocks zeigt, ob das Archiv bis dorthin noch da ist
+        uint crc = 0xFFFFFFFF;
+        for (long p = at + 32 + off; p < at + end;)
+        {
+            var b = s.Span(p, (int)Math.Min(1 << 16, at + end - p));
+            if (b.IsEmpty) break;
+            crc = Crc32Next(crc, b);
+            p += b.Length;
+        }
+        return new Hit(end, "7z", ~crc == s.U32(at + 28, true));
     }
 
     private static readonly uint[] Crc32Table = Enumerable.Range(0, 256).Select(i =>
@@ -222,11 +238,12 @@ public static partial class Carver
         return c;
     }).ToArray();
 
-    internal static uint Crc32(ReadOnlySpan<byte> data)
+    internal static uint Crc32(ReadOnlySpan<byte> data) => ~Crc32Next(0xFFFFFFFF, data);
+
+    private static uint Crc32Next(uint c, ReadOnlySpan<byte> data)
     {
-        uint c = 0xFFFFFFFF;
         foreach (var b in data) c = Crc32Table[(c ^ b) & 0xFF] ^ (c >> 8);
-        return ~c;
+        return c;
     }
 
     private static Hit? Sqlite(Src s, long at)
@@ -237,7 +254,15 @@ public static partial class Carver
         // Seitenzahl im Kopf gilt nur, wenn „version-valid-for“ zum Änderungszähler passt
         if (page < 512 || (page & (page - 1)) != 0 || pages == 0 || s.U32(at + 24) != s.U32(at + 92) || page * pages > (64L << 30)) return null;
         long size = page * pages;
-        return at + size <= s.Length ? new Hit(size, "db", true) : Cut(s, at, "db");
+        if (at + size > s.Length) return Cut(s, at, "db");
+        // Stichprobe: jede Seite beginnt mit ihrer Art (Baumseite) oder einer Seitennummer (Überlauf, frei)
+        bool ok = true;
+        for (long k = 1; k <= 16 && ok; k++)
+        {
+            long p = at + (pages - 1) * k / 16 * page;
+            ok = p == at || s[p] is 1 or 2 or 3 or 4 or 5 or 10 or 13 || s.U32(p) <= pages;
+        }
+        return new Hit(size, "db", ok);
     }
 
     private static Hit? Ole(Src s, long at)

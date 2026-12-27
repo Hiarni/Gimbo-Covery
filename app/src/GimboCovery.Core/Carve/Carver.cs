@@ -5,8 +5,14 @@ using GimboCovery.Core.Util;
 
 namespace GimboCovery.Core.Carve;
 
-/// <summary>Size ab Dateianfang; Complete = Struktur bis zum Ende stimmig.</summary>
-internal sealed record Hit(long Size, string Ext, bool Complete, DateTime? Modified = null);
+/// <summary>
+/// Size ab Dateianfang; Complete = Struktur bis zum Ende stimmig. Proven = so weit ist sie wirklich belegt (sonst alles, bei Unvollständigem nichts),
+/// dahinter steht nur eine Längenangabe. Open = Ende unbekannt, Size ist die Obergrenze.
+/// </summary>
+internal sealed record Hit(long Size, string Ext, bool Complete, DateTime? Modified = null, long? Proven = null, bool Open = false)
+{
+    public long Skip => Proven ?? (Complete ? Size : 0);
+}
 
 /// <summary>Tiefensuche: Signatur am Sektoranfang, Länge aus der Formatstruktur. Findet nur zusammenhängend gespeicherte Dateien.</summary>
 public static partial class Carver
@@ -17,47 +23,96 @@ public static partial class Carver
     /// <summary><paramref name="ranges"/> begrenzt die Suche, z. B. auf den freien Platz.</summary>
     public static void Scan(BlockDevice dev, ScanContext ctx, IReadOnlyList<Extent>? ranges = null)
     {
-        var src = new Src(dev);
+        var src = new Src(dev, ctx.Token);
         var list = ranges ?? [new Extent(0, dev.Length)];
         long total = Math.Max(1, list.Sum(r => Math.Max(0, Math.Min(r.Offset + r.Length, dev.Length) - r.Offset)));
         long done = 0;
         int number = 0;
         var buf = new byte[Chunk + Head];
+        // Funde, deren Länge erst der weitere Suchlauf bestätigt
+        var waiting = new List<(long At, Hit Hit, int Number)>();
         foreach (var r in list)
         {
             long end = Math.Min(r.Offset + r.Length, dev.Length);
             long pos = (Math.Max(0, r.Offset) + 511) / 512 * 512;
-            while (pos < end)
+            long reached = pos, zeros = -1;
+            try
             {
-                ctx.Token.ThrowIfCancellationRequested();
-                int len = (int)Math.Min(Chunk, end - pos);
-                int got = dev.ReadAt(pos, buf.AsSpan(0, len + Head));
-                long next = pos + len;
-                for (int i = 0; i < Math.Min(len, got); i += 512)
+                while (pos < end)
                 {
-                    var probe = Match(buf.AsSpan(i, Math.Min(Head, got - i)));
-                    if (probe is null) continue;
-                    long at = pos + i;
-                    var hit = probe(src, at);
-                    if (hit is null || hit.Size < MinSize(hit.Ext)) continue;
-                    Report(dev, ctx, at, hit, ++number);
-                    // nur über vollständige Funde springen: eine unbekannte Länge (MP4 mit Größe 0) reicht sonst bis zum Laufwerksende
-                    if (!hit.Complete) continue;
-                    long after = (at + hit.Size + 511) / 512 * 512;
-                    if (after >= pos + len)
+                    ctx.Token.ThrowIfCancellationRequested();
+                    int len = (int)Math.Min(Chunk, end - pos);
+                    int got = dev.ReadAt(pos, buf.AsSpan(0, len + Head));
+                    long next = pos + len;
+                    for (int i = 0; i < Math.Min(len, got); i += 512)
                     {
-                        next = after;
-                        break;
+                        var probe = Match(buf.AsSpan(i, Math.Min(Head, got - i)));
+                        if (probe is null) continue;
+                        long at = pos + i;
+                        var hit = probe(src, at);
+                        if (hit is null || hit.Size < MinSize(hit.Ext)) continue;
+                        reached = at;
+                        Settle(at, hit.Complete && !Weak(probe));
+                        if (hit.Open || hit.Complete && hit.Skip < hit.Size) waiting.Add((at, hit, ++number));
+                        else Report(dev, ctx, at, hit, ++number);
+                        // nur über Belegtes springen: eine bloße Längenangabe könnte über echte Dateien hinwegführen
+                        if (hit.Skip <= 0) continue;
+                        long after = (at + hit.Skip + 511) / 512 * 512;
+                        if (after >= pos + len)
+                        {
+                            next = after;
+                            break;
+                        }
+                        i = (int)(after - pos) - 512;
                     }
-                    i = (int)(after - pos) - 512;
+                    // hinter einer Datei ohne bekanntes Ende nur noch leerer Platz: dort hört sie auf
+                    if (next != pos + len || !waiting.Exists(w => w.Hit.Open) || buf.AsSpan(0, Math.Min(len, got)).ContainsAnyExcept((byte)0)) zeros = -1;
+                    else
+                    {
+                        if (zeros < 0) zeros = pos;
+                        if (next - zeros >= EmptyRun) Close(zeros);
+                    }
+                    done += Math.Min(next, end) - pos;
+                    pos = reached = next;
+                    ctx.Report((double)done / total, L.T("Tiefensuche", "Deep scan"));
                 }
-                done += Math.Min(next, end) - pos;
-                pos = next;
-                ctx.Report((double)done / total, L.T("Tiefensuche", "Deep scan"));
+                reached = end;
+            }
+            finally
+            {
+                // auch bei Abbruch oder abgezogenem Laufwerk: was schon gefunden ist, bleibt
+                foreach (var (at, hit, n) in waiting)
+                {
+                    if (hit.Open) Report(dev, ctx, at, hit with { Size = Math.Min(hit.Size, Math.Max(512, reached - at)) }, n);
+                    else Report(dev, ctx, at, hit with { Complete = at + hit.Size <= reached }, n);
+                }
+                waiting.Clear();
             }
         }
         ctx.Report(1, L.T("Tiefensuche", "Deep scan"));
+
+        // Wartende melden, deren Ende erreicht ist; beginnt in ihnen sicher eine andere Datei, sind sie dort überschrieben bzw. zu Ende
+        void Settle(long at, bool certain)
+        {
+            foreach (var (a, h, n) in waiting)
+            {
+                if (!h.Open && a + h.Size <= at) Report(dev, ctx, a, h, n);
+                else if (certain) Report(dev, ctx, a, h.Open ? h with { Size = Math.Min(h.Size, at - a) } : h with { Complete = false }, n);
+            }
+            waiting.RemoveAll(w => certain || !w.Hit.Open && w.At + w.Hit.Size <= at);
+        }
+
+        void Close(long at)
+        {
+            foreach (var (a, h, n) in waiting.Where(w => w.Hit.Open)) Report(dev, ctx, a, h with { Size = Math.Min(h.Size, Math.Max(512, at - a)) }, n);
+            waiting.RemoveAll(w => w.Hit.Open);
+        }
     }
+
+    private const long EmptyRun = 64L << 20;
+
+    /// <summary>Kennungen von zwei Bytes, die in gepackten Daten auch zufällig vorkommen.</summary>
+    private static bool Weak(Probe p) => p == Bmp || p == Mp3;
 
     private static void Report(BlockDevice dev, ScanContext ctx, long at, Hit hit, int number)
     {
@@ -148,8 +203,8 @@ public static partial class Carver
         return null;
     }
 
-    /// <summary>Bis zum Ende des Geräts abgeschnitten: alles bis dorthin gehört zur Datei.</summary>
-    private static Hit Cut(Src s, long at, string ext, DateTime? mod = null) => new(s.Length - at, ext, false, mod);
+    /// <summary>Ende unbekannt oder hinter dem Gerät: höchstens bis dorthin, der Suchlauf grenzt es ein.</summary>
+    private static Hit Cut(Src s, long at, string ext, DateTime? mod = null) => new(Math.Min(s.Length - at, 64L << 30), ext, false, mod, Open: true);
 
     private static bool Ascii4(ReadOnlySpan<byte> t)
     {
@@ -163,7 +218,7 @@ public static partial class Carver
 }
 
 /// <summary>Kleiner Lesepuffer, damit viele kleine Zugriffe billig bleiben.</summary>
-internal sealed class Src(BlockDevice dev)
+internal sealed class Src(BlockDevice dev, CancellationToken ct = default)
 {
     private readonly byte[] _buf = new byte[1 << 16];
     private long _at = -1;
@@ -176,6 +231,7 @@ internal sealed class Src(BlockDevice dev)
     private void Load(long p, int n)
     {
         if (_at >= 0 && p >= _at && p + n <= _at + _len) return;
+        ct.ThrowIfCancellationRequested();
         _at = p;
         _len = dev.ReadAt(p, _buf);
     }
@@ -227,7 +283,9 @@ internal sealed class Src(BlockDevice dev)
         limit = Math.Min(limit, Length);
         while (from + pat.Length <= limit)
         {
-            var s = Span(from, (int)Math.Min(_buf.Length, limit - from));
+            // erst den Rest im Puffer: sonst lädt jeder Treffer (jedes FF in einem JPEG) 64 KB neu
+            long have = _at >= 0 && from >= _at ? Math.Min(_at + _len, limit) - from : 0;
+            var s = have >= pat.Length ? _buf.AsSpan((int)(from - _at), (int)have) : Span(from, (int)Math.Min(_buf.Length, limit - from));
             if (s.Length < pat.Length) return -1;
             int i = s.IndexOf(pat);
             if (i >= 0) return from + i;
