@@ -40,7 +40,7 @@
 | **Phone** | Android via USB or Wi-Fi: recycle bin, thumbnails of deleted photos, WhatsApp and Telegram media |
 | **Image** | Copy a dying drive into a file once and scan that instead; open existing images (`.img`, `.dd`, `.raw`, `.vhd`) |
 | **Notification area** | Card with the scan status, menu, notification and sound when something is done; optionally the scan continues there |
-| **Appearance** | Light, dark or like Windows; sidebar with icons only or with labels |
+| **Appearance** | Light, warm, dark or like Windows; sidebar with icons only or with labels |
 | **Updates** | Signed and verified, automatic if you like; changelog built in |
 
 ## What works, what doesn't
@@ -74,7 +74,7 @@
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/en/uebersicht-hell.png" alt="Light theme"><br><sub><b>Light theme</b></sub></td>
-<td width="50%"><img src="docs/screenshots/en/uebersicht-schmal.png" alt="Narrow sidebar"><br><sub><b>Narrow sidebar</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/uebersicht-warm.png" alt="Warm theme, narrow sidebar"><br><sub><b>Warm theme, narrow sidebar</b></sub></td>
 </tr>
 </table>
 

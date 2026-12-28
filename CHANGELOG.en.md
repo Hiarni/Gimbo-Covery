@@ -10,6 +10,22 @@
 
 </div>
 
+## 1.4.0
+
+- Additional “Warm” theme in linen and brown, next to light and dark
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Covery@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Quick_scan-F59E0B?style=flat-square" alt="Quick scan"></picture> | For OneDrive files, “only partly on the drive” now appears only when part of the content is really missing, and then for heavily fragmented files too |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | Switches take on the right colour immediately when the theme changes |
+
+</details>
+
 ## 1.3.0
 
 - New interface in the style of Gimbo Bench, light and dark, with its own overview page

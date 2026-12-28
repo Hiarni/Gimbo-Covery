@@ -10,6 +10,22 @@
 
 </div>
 
+## 1.4.0
+
+- Zusätzliches Design „Warm“ in Leinen und Braun, neben Hell und Dunkel
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Covery@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Schnellsuche-F59E0B?style=flat-square" alt="Schnellsuche"></picture> | Bei OneDrive-Dateien erscheint „nur teilweise auf dem Laufwerk“ nur noch, wenn wirklich ein Teil fehlt, und dann auch bei stark zersplitterten Dateien |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Schalter nehmen beim Wechsel des Designs sofort die richtige Farbe an |
+
+</details>
+
 ## 1.3.0
 
 - Neue Oberfläche im Stil von Gimbo Bench, hell und dunkel, mit eigener Übersichtsseite

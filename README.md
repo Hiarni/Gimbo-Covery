@@ -40,7 +40,7 @@
 | **Handy** | Android über USB oder WLAN: Papierkorb, Vorschaubilder gelöschter Fotos, Medien von WhatsApp und Telegram |
 | **Abbild** | Sterbendes Laufwerk einmal in eine Datei kopieren und dann dort suchen; fertige Abbilder (`.img`, `.dd`, `.raw`, `.vhd`) öffnen |
 | **Infobereich** | Karte mit dem Stand der Suche, Menü, Bescheid und Ton, wenn etwas fertig ist; auf Wunsch läuft die Suche dort weiter |
-| **Aussehen** | Hell, dunkel oder wie Windows; Seitenleiste nur mit Symbolen oder mit Beschriftung |
+| **Aussehen** | Hell, warm, dunkel oder wie Windows; Seitenleiste nur mit Symbolen oder mit Beschriftung |
 | **Updates** | Signiert und geprüft, auf Wunsch automatisch; Changelog eingebaut |
 
 ## Was geht, was nicht
@@ -74,7 +74,7 @@
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/uebersicht-hell.png" alt="Helles Design"><br><sub><b>Helles Design</b></sub></td>
-<td width="50%"><img src="docs/screenshots/uebersicht-schmal.png" alt="Schmale Seitenleiste"><br><sub><b>Schmale Seitenleiste</b></sub></td>
+<td width="50%"><img src="docs/screenshots/uebersicht-warm.png" alt="Warmes Design, schmale Seitenleiste"><br><sub><b>Warmes Design, schmale Seitenleiste</b></sub></td>
 </tr>
 </table>
 
