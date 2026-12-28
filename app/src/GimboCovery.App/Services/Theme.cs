@@ -27,9 +27,9 @@ public static class Theme
     public static void Apply(bool light)
     {
         var theme = light ? ApplicationTheme.Light : ApplicationTheme.Dark;
-        ApplicationThemeManager.Apply(theme, Wpf.Ui.Controls.WindowBackdropType.None, updateAccent: false);
-        // Schalter und Häkchen grau wie in Gimbo Bench statt in der Windows-Akzentfarbe
+        // Schalter und Häkchen grau wie in Gimbo Bench statt in der Windows-Akzentfarbe; vor der Tafel, sonst behalten sichtbare Schalter den vorigen Ton
         ApplicationAccentColorManager.Apply(light ? Color.FromRgb(0x56, 0x62, 0x7C) : Color.FromRgb(0x8E, 0x99, 0xB0), theme);
+        ApplicationThemeManager.Apply(theme, Wpf.Ui.Controls.WindowBackdropType.None, updateAccent: false);
 
         var all = Application.Current.Resources.MergedDictionaries;
         var fresh = new ResourceDictionary { Source = new Uri($"pack://application:,,,/Themes/{(light ? "Light" : "Dark")}.xaml") };
