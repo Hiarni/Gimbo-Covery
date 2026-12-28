@@ -1,4 +1,4 @@
-<!-- Farben von Gimbo Bench; Light.xaml hat dieselben Schlüssel, Services/Theme.cs tauscht sie aus -->
+<!-- Farben von Gimbo Bench; Light.xaml und Warm.xaml haben dieselben Schlüssel, Services/Theme.cs tauscht sie aus -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">

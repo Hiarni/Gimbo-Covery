@@ -26,6 +26,7 @@
                         <StackPanel Orientation="Horizontal">
                             <RadioButton Content="{l:T 'Wie Windows', 'Like Windows'}" GroupName="design" IsChecked="{Binding Design, Converter={StaticResource Eq}, ConverterParameter=System}" Style="{StaticResource Segment}" />
                             <RadioButton Content="{l:T 'Hell', 'Light'}" GroupName="design" IsChecked="{Binding Design, Converter={StaticResource Eq}, ConverterParameter=Light}" Style="{StaticResource Segment}" />
+                            <RadioButton Content="Warm" GroupName="design" IsChecked="{Binding Design, Converter={StaticResource Eq}, ConverterParameter=Warm}" Style="{StaticResource Segment}" />
                             <RadioButton Content="{l:T 'Dunkel', 'Dark'}" GroupName="design" IsChecked="{Binding Design, Converter={StaticResource Eq}, ConverterParameter=Dark}" Style="{StaticResource Segment}" />
                         </StackPanel>
                     </c:SettingCard>

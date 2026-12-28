@@ -7,7 +7,7 @@ using ThemeMode = GimboCovery.Core.Settings.ThemeMode;
 
 namespace GimboCovery.App.Services;
 
-/// <summary>Tauscht Themes/Dark.xaml und Themes/Light.xaml; „Wie Windows“ folgt auch einem Wechsel im laufenden Betrieb.</summary>
+/// <summary>Tauscht die Farbtafel (Themes/Dark.xaml, Light.xaml, Warm.xaml); „Wie Windows“ folgt auch einem Wechsel im laufenden Betrieb.</summary>
 public static class Theme
 {
     private static ThemeMode _mode;
@@ -21,18 +21,23 @@ public static class Theme
             _watching = true;
             SystemEvents.UserPreferenceChanged += OnWindowsChanged;
         }
-        Apply(mode == ThemeMode.Light || mode == ThemeMode.System && WindowsIsLight());
+        Show(mode == ThemeMode.System ? FromWindows() : mode);
     }
 
-    public static void Apply(bool light)
+    private static void Show(ThemeMode look)
     {
-        var theme = light ? ApplicationTheme.Light : ApplicationTheme.Dark;
-        // Schalter und Häkchen grau wie in Gimbo Bench statt in der Windows-Akzentfarbe; vor der Tafel, sonst behalten sichtbare Schalter den vorigen Ton
-        ApplicationAccentColorManager.Apply(light ? Color.FromRgb(0x56, 0x62, 0x7C) : Color.FromRgb(0x8E, 0x99, 0xB0), theme);
+        var theme = look == ThemeMode.Dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
+        // Schalter und Häkchen in den Tönen der Farbtafel statt in der Windows-Akzentfarbe; vor der Tafel, sonst behalten sichtbare Schalter den vorigen Ton
+        ApplicationAccentColorManager.Apply(look switch
+        {
+            ThemeMode.Light => Color.FromRgb(0x56, 0x62, 0x7C),
+            ThemeMode.Warm => Color.FromRgb(0xA6, 0x7B, 0x4D),
+            _ => Color.FromRgb(0x8E, 0x99, 0xB0),
+        }, theme);
         ApplicationThemeManager.Apply(theme, Wpf.Ui.Controls.WindowBackdropType.None, updateAccent: false);
 
         var all = Application.Current.Resources.MergedDictionaries;
-        var fresh = new ResourceDictionary { Source = new Uri($"pack://application:,,,/Themes/{(light ? "Light" : "Dark")}.xaml") };
+        var fresh = new ResourceDictionary { Source = new Uri($"pack://application:,,,/Themes/{look}.xaml") };
         int at = -1;
         for (int i = 0; i < all.Count; i++)
             if (all[i].Contains("Bg0")) at = i;
@@ -45,12 +50,12 @@ public static class Theme
     private static void OnWindowsChanged(object sender, UserPreferenceChangedEventArgs e)
     {
         if (e.Category == UserPreferenceCategory.General && _mode == ThemeMode.System)
-            Application.Current?.Dispatcher.BeginInvoke(() => Apply(WindowsIsLight()));
+            Application.Current?.Dispatcher.BeginInvoke(() => Show(FromWindows()));
     }
 
-    private static bool WindowsIsLight()
+    private static ThemeMode FromWindows()
     {
         using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-        return k?.GetValue("AppsUseLightTheme") is not 0;
+        return k?.GetValue("AppsUseLightTheme") is 0 ? ThemeMode.Dark : ThemeMode.Light;
     }
 }

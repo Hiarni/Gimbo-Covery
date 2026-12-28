@@ -11,7 +11,7 @@ using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
 
 namespace GimboCovery.App;
 
-/// <summary>Alle Seiten, Karte, Menü, Hinweise und Rückfrage hell und dunkel als PNG, dann Ende.</summary>
+/// <summary>Alle Seiten, Karte, Menü, Hinweise und Rückfrage hell, warm und dunkel als PNG, dann Ende.</summary>
 public static class Screenshots
 {
     public static async Task RunAsync(MainWindow window, string folder)
@@ -25,9 +25,9 @@ public static class Screenshots
             if (Environment.GetEnvironmentVariable("GIMBO_SHOT_SIZE")?.Split('x') is [var sw, var sh] && double.TryParse(sw, out var ww) && double.TryParse(sh, out var hh))
                 (window.Width, window.Height) = (ww, hh);
 
-            foreach (var (light, suffix) in new[] { (true, "-hell"), (false, "") })
+            foreach (var (design, suffix) in new[] { (Core.Settings.ThemeMode.Light, "-hell"), (Core.Settings.ThemeMode.Warm, "-warm"), (Core.Settings.ThemeMode.Dark, "") })
             {
-                vm.Design = light ? Core.Settings.ThemeMode.Light : Core.Settings.ThemeMode.Dark;
+                vm.Design = design;
                 async Task Page(string page, string name)
                 {
                     vm.Page = page;
