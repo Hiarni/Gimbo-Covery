@@ -35,10 +35,10 @@
 | Bereich | Was es tut |
 |---|---|
 | **Schnellsuche** | Gelöschte Dateien mit Namen und Ordnern auf NTFS, FAT12/16/32 und exFAT, dazu Papierkorb und ältere Fassungen aus Schattenkopien |
-| **Tiefensuche** | Für formatierte oder beschädigte Laufwerke: fast 50 Dateitypen (Fotos, RAW, Videos, Musik, Dokumente, Archive), ohne Originalnamen |
+| **Tiefensuche** | Für formatierte oder beschädigte Laufwerke: 50 Dateitypen (Fotos, RAW, Videos, Musik, Dokumente, Archive), ohne Originalnamen |
 | **Funde** | Filter, Suche, Vorschau und Zustand (Gut, Teils überschrieben, Überschrieben) |
-| **Handy** | Android über USB oder WLAN: Papierkorb, Vorschaubilder gelöschter Fotos, Medien von WhatsApp und Telegram |
-| **Abbild** | Sterbendes Laufwerk einmal in eine Datei kopieren und dann dort suchen; fertige Abbilder (`.img`, `.dd`, `.raw`, `.vhd`) öffnen |
+| **Handy** | Android über USB oder WLAN (ab Android 11): Papierkorb, Vorschaubilder gelöschter Fotos, Medien von WhatsApp und Telegram |
+| **Abbild** | Sterbendes Laufwerk einmal in eine Datei kopieren und dann dort suchen; fertige Abbilder (`.img`, `.dd`, `.raw`, feste `.vhd`) öffnen |
 | **Infobereich** | Karte mit dem Stand der Suche, Menü, Bescheid und Ton, wenn etwas fertig ist; auf Wunsch läuft die Suche dort weiter |
 | **Aussehen** | Hell, warm, dunkel oder wie Windows; Seitenleiste nur mit Symbolen oder mit Beschriftung |
 | **Updates** | Signiert und geprüft, auf Wunsch automatisch; Changelog eingebaut |
@@ -53,7 +53,7 @@
 ## Darauf ist Verlass
 
 - Liest Laufwerke nur und rettet nie auf das durchsuchte Laufwerk.
-- Überschreibt nichts und hinterlässt keine halben Dateien.
+- Überschreibt beim Retten nichts und hinterlässt keine halben Dateien.
 - Defekte Sektoren werden übersprungen statt die Suche abzubrechen.
 - Kein Konto, keine Telemetrie. Verbindet sich nur mit GitHub (Updates) und auf Knopfdruck mit Google (adb laden).
 

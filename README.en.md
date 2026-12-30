@@ -35,10 +35,10 @@
 | Area | What it does |
 |---|---|
 | **Quick scan** | Deleted files with names and folders on NTFS, FAT12/16/32 and exFAT, plus recycle bin and older versions from shadow copies |
-| **Deep scan** | For formatted or damaged drives: almost 50 file types (photos, RAW, videos, music, documents, archives), without original names |
+| **Deep scan** | For formatted or damaged drives: 50 file types (photos, RAW, videos, music, documents, archives), without original names |
 | **Found** | Filter, search, preview and condition (Good, Partly overwritten, Overwritten) |
-| **Phone** | Android via USB or Wi-Fi: recycle bin, thumbnails of deleted photos, WhatsApp and Telegram media |
-| **Image** | Copy a dying drive into a file once and scan that instead; open existing images (`.img`, `.dd`, `.raw`, `.vhd`) |
+| **Phone** | Android via USB or Wi-Fi (Android 11 and later): recycle bin, thumbnails of deleted photos, WhatsApp and Telegram media |
+| **Image** | Copy a dying drive into a file once and scan that instead; open existing images (`.img`, `.dd`, `.raw`, fixed `.vhd`) |
 | **Notification area** | Card with the scan status, menu, notification and sound when something is done; optionally the scan continues there |
 | **Appearance** | Light, warm, dark or like Windows; sidebar with icons only or with labels |
 | **Updates** | Signed and verified, automatic if you like; changelog built in |
@@ -53,7 +53,7 @@
 ## You can rely on this
 
 - Reads drives only and never recovers onto the scanned drive.
-- Overwrites nothing and leaves no half files.
+- Overwrites nothing when recovering and leaves no half files.
 - Bad sectors are skipped instead of stopping the scan.
 - No account, no telemetry. Connects only to GitHub (updates) and, on request, to Google (adb download).
 
