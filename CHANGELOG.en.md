@@ -28,7 +28,7 @@
 
 ## 1.3.0
 
-- New interface in the style of Gimbo Bench, light and dark, with its own overview page
+- New interface, light and dark, with its own overview page
 - Sidebar with icons only or with labels, as you like
 - Notification area: card with the scan status and a menu; optionally the scan continues there when the window is closed
 - Notification and sound when a scan, recovery or image is done

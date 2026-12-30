@@ -28,7 +28,7 @@
 
 ## 1.3.0
 
-- Neue Oberfläche im Stil von Gimbo Bench, hell und dunkel, mit eigener Übersichtsseite
+- Neue Oberfläche, hell und dunkel, mit eigener Übersichtsseite
 - Seitenleiste nach Wahl nur mit Symbolen oder mit Beschriftung
 - Infobereich: Karte mit dem Stand der Suche und Menü; auf Wunsch läuft die Suche dort weiter, wenn das Fenster zu ist
 - Benachrichtigung und Ton, wenn Suche, Retten oder Abbild fertig ist
