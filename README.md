@@ -34,14 +34,18 @@
 
 | Bereich | Was es tut |
 |---|---|
+| **Übersicht** | Startseite: je nach Fall der passende Weg, angeschlossene Laufwerke und die letzte Suche |
 | **Schnellsuche** | Gelöschte Dateien mit Namen und Ordnern auf NTFS, FAT12/16/32 und exFAT, dazu Papierkorb und ältere Fassungen aus Schattenkopien |
-| **Tiefensuche** | Für formatierte oder beschädigte Laufwerke: 50 Dateitypen (Fotos, RAW, Videos, Musik, Dokumente, Archive), ohne Originalnamen |
+| **Tiefensuche** | Für formatierte oder beschädigte Laufwerke: 50 Dateitypen (Fotos, RAW, Videos, Musik, Dokumente, Archive), ohne Originalnamen; auch ganze Datenträger mit verlorenen Partitionen |
 | **Funde** | Filter, Suche, Vorschau und Zustand (Gut, Teils überschrieben, Überschrieben) |
+| **Retten** | Markierte oder alle angezeigten Funde, nach Herkunft und in den alten Ordnern, soweit bekannt |
 | **Handy** | Android über USB oder WLAN (ab Android 11): Papierkorb, Vorschaubilder gelöschter Fotos, Medien von WhatsApp und Telegram |
 | **Abbild** | Sterbendes Laufwerk einmal in eine Datei kopieren und dann dort suchen; fertige Abbilder (`.img`, `.dd`, `.raw`, feste `.vhd`) öffnen |
-| **Infobereich** | Karte mit dem Stand der Suche, Menü, Bescheid und Ton, wenn etwas fertig ist; auf Wunsch läuft die Suche dort weiter |
-| **Aussehen** | Hell, warm, dunkel oder wie Windows; Seitenleiste nur mit Symbolen oder mit Beschriftung |
-| **Updates** | Signiert und geprüft, auf Wunsch automatisch; Changelog eingebaut |
+| **Infobereich** | Karte mit dem Stand der Suche und Menü; auf Wunsch läuft die Suche dort weiter, wenn das Fenster zu ist |
+| **Benachrichtigungen** | Bescheid und Ton, wenn Suche, Retten oder Abbild fertig ist |
+| **Aussehen** | Hell, warm (Leinen und Braun), dunkel oder wie Windows; Seitenleiste nur mit Symbolen oder mit Beschriftung |
+| **Updates** | Signiert und geprüft, auf Wunsch automatisch; zeigt vorher, was neu ist; Changelog eingebaut |
+| **Extras** | Einstellungen in eine Datei sichern und wiederherstellen, Bildschirmfoto der Seite in die Zwischenablage |
 
 ## Was geht, was nicht
 
@@ -55,6 +59,7 @@
 - Liest Laufwerke nur und rettet nie auf das durchsuchte Laufwerk.
 - Überschreibt beim Retten nichts und hinterlässt keine halben Dateien.
 - Defekte Sektoren werden übersprungen statt die Suche abzubrechen.
+- Programmteile und adb liegen geschützt unter *Programme*; adb nur mit gültiger Google-Signatur.
 - Kein Konto, keine Telemetrie. Verbindet sich nur mit GitHub (Updates) und auf Knopfdruck mit Google (adb laden).
 
 ## Screenshots
@@ -75,6 +80,14 @@
 <tr>
 <td width="50%"><img src="docs/screenshots/uebersicht-hell.png" alt="Helles Design"><br><sub><b>Helles Design</b></sub></td>
 <td width="50%"><img src="docs/screenshots/uebersicht-warm.png" alt="Warmes Design, schmale Seitenleiste"><br><sub><b>Warmes Design, schmale Seitenleiste</b></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/infobereich.png" width="50%" align="top" alt="Infobereich"><img src="docs/screenshots/menue.png" width="38%" align="top" alt="Menü im Infobereich"><br><sub><b>Infobereich: Karte und Menü</b></sub></td>
+<td width="50%"><img src="docs/screenshots/hinweis.png" alt="Benachrichtigung"><br><sub><b>Benachrichtigung</b></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/updates.png" alt="Updates und Changelog"><br><sub><b>Updates und Changelog</b></sub></td>
+<td width="50%"><img src="docs/screenshots/rueckfrage.png" alt="Rückfrage, bevor etwas verloren geht"><br><sub><b>Rückfrage, bevor etwas verloren geht</b></sub></td>
 </tr>
 </table>
 

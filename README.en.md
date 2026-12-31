@@ -34,14 +34,18 @@
 
 | Area | What it does |
 |---|---|
+| **Overview** | Start page: the right way for each case, connected drives and the last scan |
 | **Quick scan** | Deleted files with names and folders on NTFS, FAT12/16/32 and exFAT, plus recycle bin and older versions from shadow copies |
-| **Deep scan** | For formatted or damaged drives: 50 file types (photos, RAW, videos, music, documents, archives), without original names |
+| **Deep scan** | For formatted or damaged drives: 50 file types (photos, RAW, videos, music, documents, archives), without original names; also whole disks with lost partitions |
 | **Found** | Filter, search, preview and condition (Good, Partly overwritten, Overwritten) |
+| **Recover** | Marked files or all shown, sorted by origin and in their old folders where known |
 | **Phone** | Android via USB or Wi-Fi (Android 11 and later): recycle bin, thumbnails of deleted photos, WhatsApp and Telegram media |
 | **Image** | Copy a dying drive into a file once and scan that instead; open existing images (`.img`, `.dd`, `.raw`, fixed `.vhd`) |
-| **Notification area** | Card with the scan status, menu, notification and sound when something is done; optionally the scan continues there |
-| **Appearance** | Light, warm, dark or like Windows; sidebar with icons only or with labels |
-| **Updates** | Signed and verified, automatic if you like; changelog built in |
+| **Notification area** | Card with the scan status and menu; optionally the scan continues there when the window is closed |
+| **Notifications** | Message and sound when a scan, recovery or image is done |
+| **Appearance** | Light, warm (linen and brown), dark or like Windows; sidebar with icons only or with labels |
+| **Updates** | Signed and verified, automatic if you like; shows what is new beforehand; changelog built in |
+| **Extras** | Back up settings to a file and restore them, screenshot of the page to the clipboard |
 
 ## What works, what doesn't
 
@@ -55,6 +59,7 @@
 - Reads drives only and never recovers onto the scanned drive.
 - Overwrites nothing when recovering and leaves no half files.
 - Bad sectors are skipped instead of stopping the scan.
+- Program parts and adb are kept protected under *Program Files*; adb only with a valid Google signature.
 - No account, no telemetry. Connects only to GitHub (updates) and, on request, to Google (adb download).
 
 ## Screenshots
@@ -75,6 +80,14 @@
 <tr>
 <td width="50%"><img src="docs/screenshots/en/uebersicht-hell.png" alt="Light theme"><br><sub><b>Light theme</b></sub></td>
 <td width="50%"><img src="docs/screenshots/en/uebersicht-warm.png" alt="Warm theme, narrow sidebar"><br><sub><b>Warm theme, narrow sidebar</b></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/infobereich.png" width="50%" align="top" alt="Notification area"><img src="docs/screenshots/en/menue.png" width="38%" align="top" alt="Notification area menu"><br><sub><b>Notification area: card and menu</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/hinweis.png" alt="Notification"><br><sub><b>Notification</b></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/updates.png" alt="Updates and changelog"><br><sub><b>Updates and changelog</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/rueckfrage.png" alt="Asks before anything is lost"><br><sub><b>Asks before anything is lost</b></sub></td>
 </tr>
 </table>
 
